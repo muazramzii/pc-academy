@@ -122,9 +122,10 @@ export function Toolbar({ onInspect }: { onInspect: () => void }) {
     { id: 'redo', name: x('Redo', 'Semula'), why: s.running ? busy : s.future.length ? '' : x('There is nothing to redo.', 'Tiada tindakan untuk dibuat semula.'), run: s.redo },
   ];
   return (
-    <div role="toolbar" aria-label={x('Tools', 'Alat')} className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-t border-line bg-panel px-2 py-2 [scrollbar-width:none]">
-      {T.map((t) => <button key={t.id} type="button" data-tool={t.id} aria-disabled={!!t.why} title={t.why || undefined} aria-pressed={t.on || undefined} onClick={() => { if (t.why) s.say({ en: t.why, ms: t.why }); else t.run(); }} className={`btn btn-sm btn-quiet shrink-0 px-2.5 ${t.why ? 'opacity-45' : ''}`}>{t.name}</button>)}
-      <PowerButton className="ml-auto" />
+    <div role="toolbar" aria-label={x('Tools', 'Alat')} className="flex shrink-0 items-center gap-2 border-t border-line bg-panel px-2 py-2">
+      {/* The tools scroll on a narrow screen. The power button always stays in view. */}
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">{T.map((t) => <button key={t.id} type="button" data-tool={t.id} aria-disabled={!!t.why} title={t.why || undefined} aria-pressed={t.on || undefined} onClick={() => { if (t.why) s.say({ en: t.why, ms: t.why }); else t.run(); }} className={`btn btn-sm btn-quiet shrink-0 px-2.5 ${t.why ? 'opacity-45' : ''}`}>{t.name}</button>)}</div>
+      <PowerButton />
     </div>
   );
 }

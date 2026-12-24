@@ -21,3 +21,8 @@ test('buttons are large enough for a finger', async ({ page }) => {
   for (const path of ['/', '/workshop', '/build', '/troubleshoot', '/settings']) { await page.goto(path); await expect(page.locator('h1').first()).toBeAttached(); small.push(...await page.evaluate((p) => [...document.querySelectorAll('button')].filter((b) => b.offsetParent && !b.closest('.sr-only')).map((b) => ({ b, r: b.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && (r.height < 24 || r.width < 24)).map(({ b, r }) => `${p}: ${b.textContent!.slice(0, 30)} ${Math.round(r.width)}×${Math.round(r.height)}`), path)); }
   expect(small).toEqual([]);
 });
+
+test('the power button is in view without scrolling the tools', async ({ page }) => {
+  await prefs(page, { flat: true });
+  for (const path of ['/workshop', '/build', '/bios', '/troubleshoot/silent-computer']) { await page.goto(path); await expect(page.locator('[data-tool=power]').first(), path).toBeInViewport({ ratio: 1 }); }
+});
