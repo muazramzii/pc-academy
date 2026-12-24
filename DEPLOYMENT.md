@@ -31,6 +31,12 @@ flowchart LR
 
 The address is a custom domain route in `wrangler.jsonc`. Do not remove it, or the next deploy detaches the domain. Cloudflare holds the access to the account. No key belongs in this repository.
 
+### Web Analytics
+
+Web Analytics is on for the whole domain, so Cloudflare adds its script to every page. The content security policy refuses it: PC Academy promises no tracking, and nothing is sent. The browser console then shows one refused script per page. Visitors do not notice it. To remove the message, turn off the automatic setup in Cloudflare under **Web Analytics**, **Manage site**. That setting covers every site on the domain.
+
+The header `Cache-Control: no-transform` would also stop it, but it turns off compression as well, and the homepage would grow from about 8 to 32 KB.
+
 ## What the build does
 
 `npm run build:static` writes the site to `out`:
