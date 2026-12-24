@@ -2,6 +2,8 @@
 
 Build. Learn. Diagnose.
 
+Open it at https://pcacademy.kisahkitadigital.com.
+
 PC Academy is a browser-based 3D simulator that teaches how a desktop computer works, how to assemble one, and how to find out why it does not start. It runs entirely in the browser. There is no account, no server-side data and no paid service behind it.
 
 ![The landing page with a computer rendered in real time](docs/screenshots/landing.png)
@@ -99,6 +101,18 @@ npm run test:e2e
 To use a browser that is already installed, set `PW_CHANNEL=chrome` or `PW_CHANNEL=msedge` and skip the install step. See [TESTING.md](TESTING.md).
 
 ## Deploy it
+
+The live site runs on Cloudflare Workers as plain files. Every push to `main` is built and published by Cloudflare with these settings:
+
+| Setting | Value |
+| --- | --- |
+| Build command | `npm run build:static` |
+| Deploy command | `npx wrangler deploy` |
+| Address and folder | [wrangler.jsonc](wrangler.jsonc) |
+
+`npm run build:static` writes the site to `out`, with a `_headers` file made from [security-headers.json](security-headers.json). Any static host can serve that folder. To go back to an earlier version, open the `pc-academy` Worker in Cloudflare, then Deployments, and roll back.
+
+To run your own server instead:
 
 `npm run build` writes a standalone server to `.next/standalone`. `npm start` copies the static files next to it and starts it. The Docker image does the same as an unprivileged user on port 3000. Any host that runs Node.js or containers works. All pages are generated at build time, and no database is needed.
 

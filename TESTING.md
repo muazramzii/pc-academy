@@ -12,6 +12,10 @@
 
 Run `npm run build` first. Playwright starts the server on port 3100.
 
+To test the static files that Cloudflare publishes, run `npm run build:static`, serve them with `npx wrangler dev --port 3100`, then run `npm run test:e2e`. Playwright uses the server that is already running. If Wrangler cannot open its database on Windows because the project path is long, add `--persist-to` with a short folder.
+
+To test the live site, set `PW_BASE_URL=https://pcacademy.kisahkitadigital.com` before `npm run test:e2e`.
+
 - `site.spec.ts` opens every page, follows every link, uses the menus by keyboard, switches language, passes a lesson.
 - `demo.spec.ts` plays the whole demo, including the failure, the repair and the successful start.
 - `workshop.spec.ts` covers the guided build, a free build, a missing part and a saved build.

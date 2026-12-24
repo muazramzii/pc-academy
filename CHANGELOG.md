@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- The site is live at https://pcacademy.kisahkitadigital.com
+- `npm run build:static` builds the site as plain files for Cloudflare Workers or any static host
+
 ## 1.0.0 (2026-12-24)
 
 First release.
