@@ -1,0 +1,19 @@
+node_modules/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+!.env.example
+.DS_Store
+.claude/
+.cursor/
+*.log
+
+# Written again by the development server on every start
+AGENTS.md
+CLAUDE.md
