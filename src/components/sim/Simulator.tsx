@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode, useSyncExternalStore } from 'react';
 import { candidateSlots } from '@/sim/assembly';
 import { observe, slotChoices } from '@/sim/observe';
+import { VIEWS } from '@/scene/layout';
 import { useHydrated, useLang } from '@/store/settings';
 import { loadSavedBuild, saveBuild, useWorkshop, type Selection } from '@/store/workshop';
 import { SettingsForm } from '../SettingsForm';
@@ -38,6 +39,9 @@ export function Simulator({ mode, progress, left, tabs, tab, onTab, exit, hint, 
       else if (k === 'enter' && st.held && !el.closest('button,a,[role=button]')) { const { valid, invalid } = candidateSlots(st.build, st.held.id); const best = valid.find((v) => v === 'dimm2') ?? valid.find((v) => v === 'dimm4') ?? valid[0] ?? invalid[0]; if (best) st.place(best); }
       else if (k === 'delete' && st.selected?.slot) st.act({ type: 'remove', slot: st.selected.slot });
       else if (k === 'p') { if (st.running) st.shutDown(); else st.power(); }
+      else if (k === 'f' && st.selected) st.look(st.selected);
+      else if (VIEWS.some((v) => v.key === k)) st.view(VIEWS.find((v) => v.key === k)!.id);
+      else if (k === '0') st.look(null);
       else if (k === '?') setKeys(true);
     };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
@@ -76,7 +80,7 @@ export function Simulator({ mode, progress, left, tabs, tab, onTab, exit, hint, 
       </div>
       <Dialog open={settings} onClose={() => setSettings(false)} title={x('Settings', 'Tetapan')}><SettingsForm /></Dialog>
       <Dialog open={keys} onClose={() => setKeys(false)} title={x('Keyboard shortcuts', 'Pintasan papan kekunci')}>
-        <dl className="divide-y divide-line">{[['R', x('Rotate the held part', 'Putar bahagian yang dipegang')], ['Enter', x('Install the held part in the best free position', 'Pasang bahagian pada kedudukan terbaik')], ['Esc', x('Put the part back, or clear the selection', 'Letak semula bahagian, atau kosongkan pilihan')], ['Delete', x('Remove the selected part', 'Tanggalkan bahagian yang dipilih')], ['P', x('Power on or off', 'Hidupkan atau matikan')], ['Ctrl Z', x('Undo', 'Buat asal')], ['Ctrl Y', x('Redo', 'Buat semula')]].map(([k, v]) => <div key={k} className="flex items-center justify-between py-2.5"><dt><kbd className="rounded-sm bg-surface px-2 py-1 font-sans text-sm font-semibold">{k}</kbd></dt><dd>{v}</dd></div>)}</dl>
+        <dl className="divide-y divide-line">{[['R', x('Rotate the held part', 'Putar bahagian yang dipegang')], ['Enter', x('Install the held part in the best free position', 'Pasang bahagian pada kedudukan terbaik')], ['Esc', x('Put the part back, or clear the selection', 'Letak semula bahagian, atau kosongkan pilihan')], ['Delete', x('Remove the selected part', 'Tanggalkan bahagian yang dipilih')], ['P', x('Power on or off', 'Hidupkan atau matikan')], ['1 – 6', x('Look from the glass side, front, rear, cable side, top or corner', 'Lihat dari sisi kaca, hadapan, belakang, sisi kabel, atas atau sudut')], ['F', x('Move the camera to the selection', 'Gerakkan kamera ke pilihan')], ['0', x('Reset the camera', 'Set semula kamera')], ['Ctrl Z', x('Undo', 'Buat asal')], ['Ctrl Y', x('Redo', 'Buat semula')]].map(([k, v]) => <div key={k} className="flex items-center justify-between py-2.5"><dt><kbd className="rounded-sm bg-surface px-2 py-1 font-sans text-sm font-semibold">{k}</kbd></dt><dd>{v}</dd></div>)}</dl>
       </Dialog>
     </div>
   );
@@ -92,21 +96,23 @@ export function Toolbar({ onInspect }: { onInspect: () => void }) {
   const s = useWorkshop(); const { x } = useLang(); const b = s.build; const sel = s.selected; const it = sel?.slot && b.slots[sel.slot];
   const cable = sel?.cable; const on = cable && (b.cables[cable] ?? 'off') !== 'off';
   const primary = sel?.slot ? slotChoices(b, sel.slot).find((c) => c.primary) : undefined;
+  const none = x('Select an installed part first.', 'Pilih bahagian yang telah dipasang dahulu.'); const hold = x('Pick up a part first.', 'Ambil satu bahagian dahulu.'); const wire = x('Select a cable or connector first.', 'Pilih kabel atau penyambung dahulu.'); const busy = x('Shut the computer down first.', 'Matikan komputer dahulu.');
+  /** `why` explains a tool that cannot be used now. */
   const T = [
-    { id: 'select', name: x('Select', 'Pilih'), off: false, on: !s.held, run: () => { s.drop(); s.select(null, false); } },
-    { id: 'move', name: x('Move', 'Alih'), off: !it || s.running, on: !!s.held, run: () => { const id = it!.id; const r = s.act({ type: 'remove', slot: sel!.slot! }); if (r.ok) s.pickUp(id); } },
-    { id: 'rotate', name: x('Rotate', 'Putar'), off: !s.held, run: s.rotate },
-    { id: 'install', name: x('Install', 'Pasang'), off: !s.held && !primary, run: () => { if (s.held) { const { valid, invalid } = candidateSlots(b, s.held.id); const best = valid.find((v) => v === 'dimm2') ?? valid.find((v) => v === 'dimm4') ?? valid[0] ?? invalid[0]; if (best) s.place(best); } else if (primary) s.act(primary.action); } },
-    { id: 'remove', name: x('Remove', 'Tanggal'), off: !it, run: () => s.act({ type: 'remove', slot: sel!.slot! }) },
-    { id: 'connect', name: x('Connect', 'Sambung'), off: !cable || !!on, run: () => { s.act({ type: 'connect', cable: cable! }); } },
-    { id: 'disconnect', name: x('Disconnect', 'Cabut'), off: !on, run: () => s.act({ type: 'disconnect', cable: cable! }) },
-    { id: 'inspect', name: x('Inspect', 'Periksa'), off: !sel, run: () => { s.look(sel); s.say(observe(b, sel!)); onInspect(); } },
-    { id: 'undo', name: x('Undo', 'Buat asal'), off: !s.past.length || s.running, run: s.undo },
-    { id: 'redo', name: x('Redo', 'Semula'), off: !s.future.length || s.running, run: s.redo },
+    { id: 'select', name: x('Select', 'Pilih'), on: !s.held, run: () => { s.drop(); s.select(null, false); } },
+    { id: 'move', name: x('Move', 'Alih'), why: !it ? none : s.running ? busy : '', on: !!s.held, run: () => { const id = it!.id; const r = s.act({ type: 'remove', slot: sel!.slot! }); if (r.ok) s.pickUp(id); } },
+    { id: 'rotate', name: x('Rotate', 'Putar'), why: s.held ? '' : hold, run: s.rotate },
+    { id: 'install', name: x('Install', 'Pasang'), why: s.held || primary ? '' : hold, run: () => { if (s.held) { const { valid, invalid } = candidateSlots(b, s.held.id); const best = valid.find((v) => v === 'dimm2') ?? valid.find((v) => v === 'dimm4') ?? valid[0] ?? invalid[0]; if (best) s.place(best); } else if (primary) s.act(primary.action); } },
+    { id: 'remove', name: x('Remove', 'Tanggal'), why: it ? '' : none, run: () => s.act({ type: 'remove', slot: sel!.slot! }) },
+    { id: 'connect', name: x('Connect', 'Sambung'), why: !cable ? wire : on ? x('This cable is already connected.', 'Kabel ini sudah disambung.') : '', run: () => { s.act({ type: 'connect', cable: cable! }); } },
+    { id: 'disconnect', name: x('Disconnect', 'Cabut'), why: !cable ? wire : !on ? x('This cable is not connected.', 'Kabel ini belum disambung.') : '', run: () => s.act({ type: 'disconnect', cable: cable! }) },
+    { id: 'inspect', name: x('Inspect', 'Periksa'), why: sel ? '' : x('Select a part or a cable first.', 'Pilih bahagian atau kabel dahulu.'), run: () => { s.look(sel); s.say(observe(b, sel!)); onInspect(); } },
+    { id: 'undo', name: x('Undo', 'Buat asal'), why: s.running ? busy : s.past.length ? '' : x('There is nothing to undo yet.', 'Belum ada tindakan untuk dibuat asal.'), run: s.undo },
+    { id: 'redo', name: x('Redo', 'Semula'), why: s.running ? busy : s.future.length ? '' : x('There is nothing to redo.', 'Tiada tindakan untuk dibuat semula.'), run: s.redo },
   ];
   return (
     <div role="toolbar" aria-label={x('Tools', 'Alat')} className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-t border-line bg-panel px-2 py-2 [scrollbar-width:none]">
-      {T.map((t) => <button key={t.id} type="button" data-tool={t.id} disabled={t.off} aria-pressed={t.on || undefined} onClick={t.run} className="btn btn-sm btn-quiet shrink-0 px-2.5">{t.name}</button>)}
+      {T.map((t) => <button key={t.id} type="button" data-tool={t.id} aria-disabled={!!t.why} title={t.why || undefined} aria-pressed={t.on || undefined} onClick={() => { if (t.why) s.say({ en: t.why, ms: t.why }); else t.run(); }} className={`btn btn-sm btn-quiet shrink-0 px-2.5 ${t.why ? 'opacity-45' : ''}`}>{t.name}</button>)}
       <PowerButton className="ml-auto" />
     </div>
   );

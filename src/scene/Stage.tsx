@@ -205,6 +205,7 @@ export function Stage({ children, view, viewKey = 0, controls = true, minDistanc
               <orthographicCamera attach="shadow-camera" args={[-10, 10, 9, -5, 0.5, 30]} />
             </directionalLight>
             <directionalLight position={[7, 3.5, 8]} intensity={0.5} color={look.fill} />
+            <directionalLight position={[-3, 5, -10]} intensity={0.9} color={look.fill} />
             <Environment key={`${p.env}${room ? place : ''}${day}`} resolution={p.env} frames={1} environmentIntensity={day ? 0.85 : 0.8}>
               <color attach="background" args={[look.env[day]]} />
               <Lightformer form="rect" intensity={4.2} color={look.key} position={[0, 6, 3]} rotation-x={Math.PI / 2} scale={[9, 3.4, 1]} />

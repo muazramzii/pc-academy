@@ -9,18 +9,17 @@ import { currentEvent, isSettled, useWorkshop, type Selection } from '@/store/wo
 import { Mark, Segmented } from '../ui';
 import { BiosScreen } from './Bios';
 import { FlatView } from './FlatView';
+import { ViewTools } from './ViewTools';
 
 const Scene = dynamic(() => import('./SceneMount'), { ssr: false });
 
 const LED_NAME = { CPU: 'CPU', DRAM: 'DRAM', VGA: 'VGA', BOOT: 'BOOT' } as const;
 
-const View = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) => <button type="button" aria-pressed={on} onClick={onClick} className="btn btn-sm justify-start">{children}</button>;
-
 export function Viewport({ hint, heat, tray, className = '' }: { hint?: Selection | null; heat?: { cpu: number; gpu: number }; tray?: string[]; className?: string }) {
   const s = useWorkshop(); const { x, l } = useLang();
   const flat = useSettings((v) => v.flat); const setSettings = useSettings((v) => v.set); const captions = useSettings((v) => v.captions);
   const ready = useHydrated((h) => h.ready);
-  const host = useRef<HTMLDivElement>(null); const [walk, setWalk] = useState(false); const [full, setFull] = useState(false); const [tools, setTools] = useState(false);
+  const host = useRef<HTMLDivElement>(null); const [walk, setWalk] = useState(false); const [full, setFull] = useState(false);
   useEffect(() => { const f = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
   const ev = currentEvent(s); const sel = s.selected;
   const selName = sel?.cable ? l(getConnector(sel.cable).name) : sel?.slot ? (s.build.slots[sel.slot] ? getPart(s.build.slots[sel.slot]!.id).name : l(getAttachment(sel.slot).label)) : null;
@@ -35,22 +34,7 @@ export function Viewport({ hint, heat, tray, className = '' }: { hint?: Selectio
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-3">
           <div className="pointer-events-auto"><Segmented small label={x('View', 'Paparan')} value={flat ? '2d' : '3d'} onChange={(v) => setSettings({ flat: v === '2d' })} options={[{ value: '3d', label: '3D' }, { value: '2d', label: x('2D list', 'Senarai 2D') }]} /></div>
           {!flat && (
-            <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-              <div className="flex gap-1.5">
-                <button type="button" className="btn btn-sm" onClick={() => { setWalk(false); s.look(null); }}>{x('Reset view', 'Set semula paparan')}</button>
-                <button type="button" className="btn btn-sm" aria-expanded={tools} onClick={() => setTools(!tools)}>{x('View tools', 'Alat paparan')}</button>
-              </div>
-              {tools && (
-                <div className="flex w-44 flex-col gap-1 rounded-md border border-line bg-panel p-1.5">
-                  <View on={s.exploded} onClick={() => s.set({ exploded: !s.exploded })}>{x('Exploded view', 'Paparan terurai')}</View>
-                  <View on={s.xray} onClick={() => s.set({ xray: !s.xray })}>{x('X-ray', 'Sinar-X')}</View>
-                  <View on={s.isolate} onClick={() => s.set({ isolate: !s.isolate })}>{x('Isolate selection', 'Asingkan pilihan')}</View>
-                  <View on={s.airflow} onClick={() => s.set({ airflow: !s.airflow })}>{x('Show airflow', 'Tunjuk aliran udara')}</View>
-                  <View on={walk} onClick={() => setWalk(!walk)}>{x('First person', 'Orang pertama')}</View>
-                  <View on={full} onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void host.current?.requestFullscreen(); }}>{x('Full screen', 'Skrin penuh')}</View>
-                </div>
-              )}
-            </div>
+            <div className="pointer-events-auto"><ViewTools walk={walk} setWalk={setWalk} full={full} toggleFull={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void host.current?.requestFullscreen(); }} /></div>
           )}
         </div>
         {walk && !flat && <p className="pointer-events-none absolute inset-x-0 top-14 z-20 text-center text-sm text-muted">{x('Drag to look. W A S D to move, Q and E for height.', 'Seret untuk melihat. W A S D untuk bergerak, Q dan E untuk ketinggian.')}</p>}

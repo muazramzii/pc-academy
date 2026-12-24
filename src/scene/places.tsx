@@ -1,5 +1,6 @@
 'use client';
-import { useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { L } from '@/sim/types';
 import { useSettings, type PlaceId } from '@/store/settings';
@@ -88,10 +89,15 @@ function Backdrop({ id, theme }: { id: PlaceId; theme: 0 | 1 }) {
   const s = PLACES[id]; const wall = mat(`wall${id}${theme}`, () => ({ color: s.wall[theme], roughness: 0.95, ...(id === 'repair' ? { map: peg() } : {}) }));
   const shelf = mat(`shelf${id}`, () => (id === 'home' ? { map: wood(), roughness: 0.6 } : { color: id === 'lab' ? '#e6ebf0' : '#5a656a', roughness: 0.5, metalness: id === 'lab' ? 0 : 0.4 }));
   const desk = mat(`desk${id}`, () => (id === 'home' ? { map: wood(), roughness: 0.55 } : { color: s.top, roughness: id === 'repair' ? 0.42 : 0.6, metalness: id === 'repair' ? 0.35 : 0 }));
+  // From behind, the wall and everything against it would stand in the way.
+  const back = useRef<THREE.Group>(null); useFrame(({ camera }) => { if (back.current) back.current.visible = camera.position.z > -3.6; });
   return (
-    <Bake id={`room${id}${theme}`}>
+    <>
+    <Bake id={`desk${id}`}>
       <B s={[24, 0.35, 9.4]} p={[0.4, -0.19, 0.7]} r={0.04} m={desk} castShadow={false} />
       <B s={[24, 0.1, 0.05]} p={[0.4, -0.12, 5.42]} m={mat(`edge${id}d`, { color: s.edge, roughness: 0.5, metalness: 0.2 })} castShadow={false} />
+    </Bake>
+    <group ref={back}><Bake id={`room${id}${theme}`}>
       <X g={plane(60, 26)} m={wall} p={[0, 9, -4.1]} shadow={false} />
       {id !== 'repair' && <B s={[7.6, 0.16, 1.5]} p={[-5.4, 6.7, -3.3]} r={0.02} m={shelf} />}
       {id === 'lab' && <>
@@ -112,7 +118,8 @@ function Backdrop({ id, theme }: { id: PlaceId; theme: 0 | 1 }) {
         <group position={[1.6, 0, -3.2]}><B s={[3, 2.3, 1.4]} p={[0, 1.16, 0]} r={0.04} m={mat('cab', { color: '#4a555a', roughness: 0.5, metalness: 0.3 })} />{Array.from({ length: 12 }, (_, i) => <group key={i} position={[-1 + (i % 3) * 1, 0.4 + Math.floor(i / 3) * 0.53, 0.72]}><B s={[0.9, 0.44, 0.06]} r={0.02} m={mat('drawer', { color: '#dfe7ea', roughness: 0.25, transparent: true, opacity: 0.85 })} /><B s={[0.3, 0.05, 0.08]} p={[0, -0.1, 0.04]} m={M.plasticSoft} /></group>)}</group>
         <X g={geo('coil', () => new THREE.TorusGeometry(0.62, 0.09, 12, 48))} m={mat('coilm', { color: '#d9a02b', roughness: 0.7 })} p={[-1.4, 5.4, -3.95]} />
       </>}
-    </Bake>
+    </Bake></group>
+    </>
   );
 }
 

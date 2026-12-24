@@ -305,3 +305,29 @@ export function focusView(b: BuildConfiguration, f: { slot?: SlotId; cable?: Cab
   const p = t.clone().addScaledVector(pose.normal, big).add(flat ? new THREE.Vector3(0.3, 0, big * 0.6) : new THREE.Vector3(big * 0.28, big * 0.24, 0));
   return { pos: p.toArray() as V3, target: t.toArray() as V3 };
 }
+
+export type ViewId = 'left' | 'front' | 'rear' | 'right' | 'top' | 'iso' | 'board' | 'socket' | 'memory' | 'gpu' | 'psu' | 'atx24' | 'eps' | 'panel' | 'sata' | 'fanHeader';
+/** Camera presets, in menu order. The first six show the whole computer. */
+export const VIEWS: { id: ViewId; name: { en: string; ms: string }; key?: string; needs?: SlotId; cable?: CableId; slot?: SlotId }[] = [
+  { id: 'left', name: { en: 'Glass side', ms: 'Sisi kaca' }, key: '1' }, { id: 'front', name: { en: 'Front', ms: 'Hadapan' }, key: '2' }, { id: 'rear', name: { en: 'Rear ports', ms: 'Port belakang' }, key: '3' },
+  { id: 'right', name: { en: 'Cable side', ms: 'Sisi kabel' }, key: '4' }, { id: 'top', name: { en: 'Top', ms: 'Atas' }, key: '5' }, { id: 'iso', name: { en: 'Corner', ms: 'Sudut' }, key: '6' },
+  { id: 'board', name: { en: 'Motherboard', ms: 'Papan induk' }, needs: 'motherboard', slot: 'motherboard' }, { id: 'socket', name: { en: 'CPU socket', ms: 'Soket CPU' }, needs: 'motherboard', slot: 'cpu' }, { id: 'memory', name: { en: 'Memory slots', ms: 'Slot memori' }, needs: 'motherboard', slot: 'dimm4' },
+  { id: 'gpu', name: { en: 'Graphics slot', ms: 'Slot grafik' }, needs: 'motherboard', slot: 'pcie1' }, { id: 'psu', name: { en: 'Power supply', ms: 'Bekalan kuasa' }, needs: 'case', slot: 'psu' }, { id: 'atx24', name: { en: '24-pin power', ms: 'Kuasa 24 pin' }, needs: 'motherboard', cable: 'atx24' },
+  { id: 'eps', name: { en: 'CPU power', ms: 'Kuasa CPU' }, needs: 'motherboard', cable: 'eps1' }, { id: 'panel', name: { en: 'Front panel pins', ms: 'Pin panel hadapan' }, needs: 'motherboard', cable: 'fpPower' }, { id: 'sata', name: { en: 'SATA ports', ms: 'Port SATA' }, needs: 'motherboard', cable: 'sataData1' }, { id: 'fanHeader', name: { en: 'CPU fan header', ms: 'Pengepala kipas CPU' }, needs: 'motherboard', cable: 'cpuFan' },
+];
+
+export function cameraView(b: BuildConfiguration, id: ViewId): View {
+  const h = findPart(b.slots.case?.id, 'case'); const y = (h ? caseLayout(h).h : 4.9) * 0.48; const t: V3 = [0, y, 0];
+  switch (id) {
+    case 'left': return { pos: [0, y + 0.5, 13], target: t };
+    case 'front': return { pos: [7.4, y + 1.1, 6.6], target: [0.6, y, 0.2] };
+    case 'rear': return { pos: [-9.8, y + 0.9, 5], target: [-0.9, y, 0] };
+    case 'right': return { pos: [-0.8, y + 0.7, -12.5], target: t };
+    case 'top': return { pos: [0, y + 12, 3.6], target: t };
+    case 'iso': return { pos: [6.6, y + 5.2, 11], target: [0.3, y, 0] };
+    default: {
+      const v = VIEWS.find((q) => q.id === id)!;
+      return focusView(b, v.cable ? { cable: v.cable } : { slot: v.slot });
+    }
+  }
+}

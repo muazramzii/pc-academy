@@ -6,6 +6,7 @@ import { evaluateBoot } from '@/sim/boot';
 import type { BootReport, BuildConfiguration, CableId, FaultId, L, SlotId } from '@/sim/types';
 import { play, playBeepCode, startFan, stopFan } from '@/lib/sound';
 import { getPart } from '@/data/hardware';
+import type { ViewId } from '@/scene/layout';
 import { useProgress } from './progress';
 import { prefersReducedMotion } from './settings';
 
@@ -23,7 +24,7 @@ interface WorkshopState {
   held: Held | null;
   selected: Selection | null;
   /** Increments to ask the camera to move, even to the same place. */
-  focus: { sel: Selection | null; place?: Place; n: number };
+  focus: { sel: Selection | null; place?: Place; view?: ViewId; n: number };
   report: BootReport | null;
   /** Index of the event now playing, or -1. */
   step: number;
@@ -49,6 +50,8 @@ interface WorkshopState {
   place: (slot: SlotId, place?: Place) => ActionResult | null;
   select: (sel: Selection | null, move?: boolean) => void;
   look: (sel: Selection | null, place?: Place) => void;
+  /** Moves the camera to a preset. */
+  view: (id: ViewId) => void;
   undo: () => void;
   redo: () => void;
   reset: () => void;
@@ -137,6 +140,7 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
   },
   select: (selected, move = true) => set((s) => ({ selected, message: null, focus: move && selected ? { sel: selected, n: ++counter } : s.focus })),
   look: (sel, place) => set({ focus: { sel, place, n: ++counter } }),
+  view: (view) => set({ focus: { sel: null, view, n: ++counter } }),
 
   undo: () => set((s) => {
     if (!s.past.length || s.running) return {};
