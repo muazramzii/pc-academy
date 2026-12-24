@@ -30,49 +30,21 @@ PC Academy is a browser-based 3D simulator that teaches how a desktop computer w
 
 Everything is available in English and Bahasa Melayu, in a dark and a light theme, and in a 2D list view that needs neither WebGL nor a mouse.
 
+## Screenshots
+
 | | |
 | --- | --- |
-| ![The computer taken apart on the landing page](docs/screenshots/landing-exploded.png) | ![A failed start with the CPU indicator lit](docs/screenshots/boot-failure.png) |
-| ![The guided build](docs/screenshots/guided-build.png) | ![The simulated firmware setup](docs/screenshots/bios.png) |
-| ![The performance lab during a gaming workload](docs/screenshots/performance.png) | ![The airflow lab](docs/screenshots/airflow.png) |
-| ![A repair shop job](docs/screenshots/repair-shop.png) | ![A troubleshooting mission](docs/screenshots/troubleshooting.png) |
-| ![The compatibility lab in the light theme](docs/screenshots/compatibility.png) | ![A lesson in Bahasa Melayu](docs/screenshots/lesson-malay.png) |
+| ![The computer taken apart on the homepage](docs/screenshots/landing-exploded.png)<br>The computer taken apart on the homepage | ![The CPU stage of the guided build](docs/screenshots/cpu.png)<br>The CPU stage of the guided build |
+| ![A finished computer in the free build workshop](docs/screenshots/workshop.png)<br>A finished computer in the free build workshop | ![A failed start with the CPU indicator lit](docs/screenshots/boot-failure.png)<br>A failed start with the CPU indicator lit |
+| ![The simulated firmware setup](docs/screenshots/bios.png)<br>The simulated firmware setup | ![A successful start with its log](docs/screenshots/boot-success.png)<br>A successful start with its log |
+| ![The airflow lab](docs/screenshots/airflow.png)<br>The airflow lab | ![The performance lab during a gaming workload](docs/screenshots/performance.png)<br>The performance lab during a gaming workload |
+| ![A repair shop job](docs/screenshots/repair-shop.png)<br>A repair shop job | ![A troubleshooting mission](docs/screenshots/troubleshooting.png)<br>A troubleshooting mission |
+| ![The hardware explorer](docs/screenshots/explorer.png)<br>The hardware explorer | ![The same card with a see-through shell](docs/screenshots/xray.png)<br>The same card with a see-through shell |
+| ![The compatibility lab in the light theme](docs/screenshots/compatibility.png)<br>The compatibility lab in the light theme | ![A lesson in Bahasa Melayu](docs/screenshots/lesson-malay.png)<br>A lesson in Bahasa Melayu |
+| ![The interactive demo](docs/screenshots/demo.png)<br>The interactive demo | ![The first stage of the guided build](docs/screenshots/guided-build.png)<br>The first stage of the guided build |
+| ![The 2D list view of a mission](docs/screenshots/list-view.png)<br>The 2D list view of a mission | ![The memory stage of the guided build](docs/screenshots/memory.png)<br>The memory stage of the guided build |
 
-## Run it
-
-You need Node.js 20.19 or newer.
-
-```
-npm ci
-npm run dev
-```
-
-Open http://localhost:3000.
-
-For a production build:
-
-```
-npm run build
-npm start
-```
-
-With Docker:
-
-```
-docker compose up --build
-```
-
-No environment variables are required. `.env.example` lists the optional ones.
-
-## Try the demo
-
-1. Open the site and choose **Try interactive demo**, or go to `/demo`.
-2. Follow the panel on the right. Select a part, rotate it when it does not line up, and install it. **Do this step for me** helps if you are stuck.
-3. In scene 7 press the power button. The computer does not start. Look for the reason before you ask for a hint.
-4. Switch the power off, connect what is missing, and start again.
-5. The last screen shows what you installed, which errors you found and corrected, and your score.
-
-Prefer the keyboard or a screen reader? Switch to **2D list** above the view. Every action is a button there.
+<img src="docs/screenshots/mobile.png" width="260" alt="The guided build on a phone">
 
 ## How a build is learned
 

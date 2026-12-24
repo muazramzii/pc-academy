@@ -45,7 +45,7 @@ const jobs = [
   ['bios', '/bios', { steps: async (p) => { await power(p); await p.getByRole('button', { name: 'Enter the BIOS' }).click({ timeout: 30_000 }); }, wait: 7000 }],
   ['boot-success', '/workshop', { steps: async (p) => { await ready(p); await power(p); }, wait: 16_000 }],
   ['performance', '/performance', { wait: 1500, steps: async (p) => { await p.waitForTimeout(6000); await press('Gaming')(p); await p.waitForTimeout(9000); } }],
-  ['airflow', '/airflow', { wait: 7000 }],
+  ['airflow', '/airflow', { wait: 16_000 }],
   ['repair-shop', '/career/lan-party', { wait: 4000 }],
   ['troubleshooting', '/troubleshoot/silent-computer'],
   ['explorer', '/explorer?part=vantage-g7'],
