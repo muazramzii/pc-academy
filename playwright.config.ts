@@ -15,7 +15,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL: process.env.PW_BASE_URL ?? `http://127.0.0.1:${PORT}`,
     trace: 'retain-on-failure',
     launchOptions: { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
@@ -23,5 +23,6 @@ export default defineConfig({
     { name: 'desktop', use: desktop },
     { name: 'mobile', testMatch: /layout\.spec\.ts/, use: { ...devices['Pixel 7'], channel } },
   ],
-  webServer: { command: 'node scripts/start.mjs', port: PORT, env: { PORT: String(PORT), HOSTNAME: '127.0.0.1' }, reuseExistingServer: !process.env.CI, timeout: 60_000 },
+  // PW_BASE_URL tests a site that is already online instead of a local server.
+  webServer: process.env.PW_BASE_URL ? undefined : { command: 'node scripts/start.mjs', port: PORT, env: { PORT: String(PORT), HOSTNAME: '127.0.0.1' }, reuseExistingServer: !process.env.CI, timeout: 60_000 },
 });
