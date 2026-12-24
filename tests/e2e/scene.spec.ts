@@ -14,10 +14,11 @@ async function drawn(page: Page) {
 }
 
 for (const path of ['/', '/workshop', '/explorer?part=vantage-g7', '/demo']) test(`3D scene is drawn on ${path}`, async ({ page }) => {
+  test.slow(); // Machines without a graphics card draw these scenes in software. The check is what is drawn, not how fast.
   await prefs(page);
   await page.goto(path);
-  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 40_000 });
-  await expect.poll(() => drawn(page), { timeout: 40_000, intervals: [1000, 2000, 3000] }).toBeGreaterThan(0.12);
+  await expect(page.locator('canvas[data-ready]').first()).toBeVisible({ timeout: 90_000 });
+  await expect.poll(() => drawn(page), { timeout: 90_000, intervals: [1000, 2000, 3000] }).toBeGreaterThan(0.12);
 });
 
 test('without WebGL the workshop falls back to the 2D view', async ({ page }) => {

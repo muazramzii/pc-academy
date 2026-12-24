@@ -55,9 +55,16 @@ function Rig({ view, n, adapt }: { view: View; n: number; adapt?: boolean }) {
 }
 
 /** Reports the first frames that were really drawn. Browser tests wait for the same mark. */
-function Ready({ onReady }: { onReady: () => void }) {
-  const n = useRef(0);
-  useFrame(({ gl }) => { if (++n.current === 2) { gl.domElement.setAttribute('data-ready', 'true'); onReady(); } });
+function Ready({ onReady, onSlow }: { onReady: () => void; onSlow: () => void }) {
+  const n = useRef(0); const times = useRef<number[]>([]);
+  useFrame(({ gl }) => {
+    n.current += 1;
+    if (n.current === 2) { gl.domElement.setAttribute('data-ready', 'true'); onReady(); }
+    // Without a graphics card the first frames already show it. PerformanceMonitor would need many seconds to react.
+    if (n.current > 6) return;
+    times.current.push(performance.now());
+    if (n.current === 6) { const t = times.current; const gaps = t.slice(3).map((v, i) => v - t[i + 2]).sort((a, b) => a - b); if (gaps[1] > 100) onSlow(); }
+  });
   return null;
 }
 
@@ -88,7 +95,7 @@ export function Stage({ children, view, viewKey = 0, controls = true, minDistanc
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
   const [ok, setOk] = useState<boolean | null>(null);
-  const [scale, setScale] = useState(1);
+  const [scale, setScale] = useState(1); const [top, setTop] = useState(1);
   const [ready, setReady] = useState(false);
   useEffect(() => { setOk(hasWebGL()); }, []);
   useEffect(() => {
@@ -117,7 +124,7 @@ export function Stage({ children, view, viewKey = 0, controls = true, minDistanc
             onCreated={({ gl }) => { gl.setClearColor('#000000', 0); gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = theme === 'dark' ? 1.15 : 1.05; }}
             onPointerMissed={onMissed}
           >
-            <PerformanceMonitor onDecline={() => setScale((s) => Math.max(0.6, s - 0.15))} onIncline={() => setScale((s) => Math.min(1, s + 0.1))} />
+            <PerformanceMonitor onDecline={() => setScale((s) => Math.max(Math.min(0.6, top), s - 0.15))} onIncline={() => setScale((s) => Math.min(top, s + 0.1))} />
             {!transparent && <color attach="background" args={[bg]} />}
             <hemisphereLight args={['#f3f6ff', '#8d929c', theme === 'dark' ? 1.1 : 1.5]} />
             <directionalLight position={[-3.5, 8, 10]} intensity={theme === 'dark' ? 2.6 : 2.6} castShadow={p.shadow > 0} shadow-mapSize={[p.shadow || 256, p.shadow || 256]} shadow-bias={-0.0004} shadow-normalBias={0.02}>
@@ -143,7 +150,7 @@ export function Stage({ children, view, viewKey = 0, controls = true, minDistanc
             <group dispose={null}>{children}</group>
             <OrbitControls makeDefault enabled={controls} enableDamping dampingFactor={0.09} minDistance={minDistance} maxDistance={maxDistance} maxPolarAngle={floor ? Math.PI * 0.53 : Math.PI} />
             <Rig view={view} n={viewKey} adapt={adapt} />
-            <Ready onReady={() => { setReady(true); onReady?.(); }} />
+            <Ready onReady={() => { setReady(true); onReady?.(); }} onSlow={() => { setTop(0.5); setScale(0.5); }} />
           </Canvas>
         </Boundary>
       )}
