@@ -7,16 +7,24 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { faults } from '@/data/faults';
 import { cases, gpus } from '@/data/hardware';
+import { LAST, TEARDOWN } from '@/data/teardown';
 import { getMission } from '@/data/missions';
 import { evaluateBoot } from '@/sim/boot';
+import { applyAction } from '@/sim/assembly';
+import { airBuild, airDefault, readAirflow, type AirConfig } from '@/sim/airlab';
 import { readyBuild } from '@/sim/build';
 import { checkCompatibility, emptyParts } from '@/sim/compat';
-import { useHydrated, useLang, useSettings } from '@/store/settings';
+import { steadyState } from '@/sim/thermal';
+import type { FanSlot, L } from '@/sim/types';
+import { wake } from '@/scene/pulse';
+import { prefersReducedMotion, useHydrated, useLang, useSettings } from '@/store/settings';
+import { FanMap, useFanNames } from './FanMap';
 import type { Phase } from './HeroStage';
 import { Mark, Segmented } from './ui';
 
 const HeroStage = dynamic(() => import('./HeroStage'), { ssr: false });
-const PARTS = ['kestrel-5-760', 'aurora-b650', 'ddr5-16-5600', 'breeze-tower-120', 'vantage-g5', 'nvme-1tb', 'volt-650', 'frame-mid'];
+const HERO_RAM = 'ddr5-32-6000';
+const LONE = ['monitor', 'keyboard', 'mouse'] as const; const LONE_CABLES = ['monitorPower', 'display', 'keyboard', 'mouse', 'ac'] as const;
 
 function Section({ id, title, children, wideText, head = 'h2' }: { id: Phase; title: string; children: ReactNode; wideText?: boolean; head?: 'h1' | 'h2' }) {
   const H = head;
@@ -33,7 +41,9 @@ function Section({ id, title, children, wideText, head = 'h2' }: { id: Phase; ti
 export function Landing() {
   const { x, l } = useLang(); const router = useRouter(); const ready = useHydrated((h) => h.ready); const flat = useSettings((s) => s.flat);
   const [phase, setPhase] = useState<Phase>('hero'); const [wide, setWide] = useState(true); const [shown, setShown] = useState(false);
-  const story = useRef<HTMLDivElement>(null); const explode = useRef(0);
+  const story = useRef<HTMLDivElement>(null); const along = useRef(0); const [stop, setStop] = useState(0); const [closed, setClosed] = useState(true);
+  const [module, setModule] = useState<{ turned: boolean; seated: boolean; note: L | null; ok: boolean }>({ turned: false, seated: false, note: null, ok: false });
+  const [air, setAir] = useState<AirConfig>({ ...airDefault, gpu: 'vantage-g5' }); const [fan, setFan] = useState<FanSlot | null>(null); const fanNames = useFanNames();
   const [plugged, setPlugged] = useState(false); const [gpu, setGpu] = useState('vantage-g5'); const [box, setBox] = useState('frame-mid'); const [pick, setPick] = useState<number | null>(null);
 
   useEffect(() => {
@@ -43,23 +53,31 @@ export function Landing() {
     gsap.registerPlugin(ScrollTrigger); const root = story.current!;
     const ctx = gsap.context(() => {
       root.querySelectorAll<HTMLElement>('[data-phase]').forEach((el) => ScrollTrigger.create({ trigger: el, start: 'top 58%', end: 'bottom 58%', onToggle: (s) => { if (s.isActive) setPhase(el.dataset.phase as Phase); } }));
-      const explore = root.querySelector('[data-phase=explore]')!; const build = root.querySelector('[data-phase=build]')!;
-      const clamp = gsap.utils.clamp(0, 1);
+      const explore = root.querySelector<HTMLElement>('[data-phase=explore]')!;
       ScrollTrigger.create({ trigger: root, start: 'top top', end: 'bottom bottom', onUpdate: () => {
-        const h = window.innerHeight;
-        explode.current = clamp((h * 0.8 - explore.getBoundingClientRect().top) / (h * 0.7)) * (1 - clamp((h * 0.85 - build.getBoundingClientRect().top) / (h * 0.7)));
+        const r = explore.getBoundingClientRect(); const room = r.height - window.innerHeight;
+        along.current = room > 40 ? gsap.utils.clamp(0, LAST, (-r.top / room) * LAST) : 0;
+        setStop(Math.round(along.current)); wake();
       } });
     }, root);
     return () => ctx.revert();
   }, []);
+  useEffect(() => { ScrollTrigger.refresh(); }, [flat]);
+  /** Scrolls the page to one stop of the teardown. */
+  const jump = (n: number) => { const el = story.current!.querySelector<HTMLElement>('[data-phase=explore]')!; const top = el.getBoundingClientRect().top + window.scrollY; window.scrollTo({ top: top + ((el.offsetHeight - window.innerHeight) * n) / LAST, behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); };
+  const press = () => { const b = readyBuild(); delete b.slots.dimm4; b.psuSwitch = false; const r = applyAction(b, { type: 'install', slot: 'dimm4', id: HERO_RAM, turns: module.turned ? 0 : 2 }, { powered: false, strict: true }); setModule((m) => ({ ...m, seated: r.ok, ok: r.ok, note: r.ok ? { en: 'It goes in and both clips close. The notch only allows one direction, so it can never be fitted the wrong way.', ms: 'Ia masuk dan kedua-dua klip tertutup. Takuk hanya membenarkan satu arah, jadi ia tidak boleh dipasang secara terbalik.' } : r.message })); };
 
   const build = useMemo(() => {
-    const b = readyBuild({ gpu: phase === 'fit' ? gpu : 'vantage-g5' });
-    for (const s of ['monitor', 'keyboard', 'mouse'] as const) delete b.slots[s];
-    for (const c of ['monitorPower', 'display', 'keyboard', 'mouse', 'ac'] as const) b.cables[c] = 'off';
+    const b = phase === 'air' ? airBuild(air) : readyBuild({ gpu: phase === 'fit' ? gpu : 'vantage-g5', ram: HERO_RAM });
+    if (phase === 'air') { b.slots.psu!.id = 'volt-650'; b.slots.dimm2!.id = b.slots.dimm4!.id = HERO_RAM; }
+    for (const s of LONE) delete b.slots[s];
+    for (const c of LONE_CABLES) b.cables[c] = 'off';
     if (phase === 'mistake' && !plugged) b.cables.eps1 = 'off';
+    // Half built, so that nothing hides the memory slots.
+    if (phase === 'build') { delete b.slots.cooler; delete b.slots.pcie1; b.cables.cpuFan = b.cables.gpuPower = 'off'; }
     return b;
-  }, [phase, gpu, plugged]);
+  }, [phase, gpu, plugged, air]);
+  const flow = useMemo(() => { const b = airBuild(air); return { ...readAirflow(b), ...steadyState(b, 'gaming') }; }, [air]);
   const result = useMemo(() => { const b = readyBuild(); if (!plugged) b.cables.eps1 = 'off'; return evaluateBoot(b); }, [plugged]);
   const card = gpus.find((g) => g.id === gpu)!; const limit = cases.find((c) => c.id === box)!; const clear = checkCompatibility({ ...emptyParts(), gpu, case: box }).find((r) => r.rule === 'gpu-length' || r.parts.includes('gpu'));
   const fits = card.size.l <= limit.maxGpuMm;
@@ -74,8 +92,9 @@ export function Landing() {
   return (
     <div ref={story} className="relative" data-phase-now={phase}>
       <div className="sticky top-16 z-0 h-[calc(100svh-4rem)] max-lg:h-[46svh]" aria-hidden={flat || undefined}>
-        {ready && !flat && <HeroStage phase={phase} wide={wide} onReady={() => setShown(true)} build={build} explode={explode} turning={phase === 'hero' || phase === 'ready' || phase === 'diagnose'} panel={phase === 'hero' || phase === 'test' || phase === 'ready'}
-          on={phase === 'ready' || phase === 'test' || phase === 'mistake'} led={phase === 'mistake' && !plugged ? 'CPU' : null} clearance={phase === 'fit' ? { gpu: card.size.l, limit: limit.maxGpuMm, fits } : null} />}
+        {ready && !flat && <HeroStage phase={phase} wide={wide} spread={stop === 6} onReady={() => setShown(true)} build={build} along={along} turning={phase === 'hero' || phase === 'ready' || phase === 'diagnose'} panel={phase === 'hero' ? closed : phase === 'explore' || phase === 'test' || phase === 'ready' || (phase === 'air' && air.panel)} onPanel={() => setClosed(!closed)}
+          on={phase === 'hero' || phase === 'ready' || phase === 'test' || phase === 'mistake' || phase === 'air'} led={phase === 'mistake' && !plugged ? 'CPU' : null} clearance={phase === 'fit' ? { gpu: card.size.l, limit: limit.maxGpuMm, fits } : null}
+          air={phase === 'air'} module={phase === 'build' ? { turned: module.turned, seated: module.seated } : null} onPart={(id) => router.push(`/explorer?part=${id}`)} />}
         {ready && !flat && !shown && <span className="sr-only">{x('The 3D view is loading.', 'Paparan 3D sedang dimuatkan.')}</span>}
       </div>
       <div className="pointer-events-none relative z-10 -mt-[calc(100svh-4rem)] max-lg:-mt-[46svh]">
@@ -85,14 +104,32 @@ export function Landing() {
             {cta}
           </Section>
 
-          <Section id="explore" title={x('Explore every component', 'Teroka setiap komponen')}>
-            <p className={text}>{x('Turn each part around, open it up, and read what it does, what it needs and what happens without it.', 'Putar setiap bahagian, leraikannya, dan baca fungsinya, keperluannya dan akibat tanpanya.')}</p>
-            <ul className="mt-6 flex flex-wrap gap-2">{PARTS.map((id, i) => <li key={id}><Link className="btn btn-sm" href={`/explorer?part=${id}`}>{[x('CPU', 'CPU'), x('Motherboard', 'Papan induk'), x('Memory', 'Memori'), x('Cooler', 'Penyejuk'), x('Graphics card', 'Kad grafik'), x('Storage', 'Storan'), x('Power supply', 'Bekalan kuasa'), x('Case', 'Casis')][i]}</Link></li>)}</ul>
-          </Section>
+          <section data-phase="explore" aria-labelledby="s-explore" className={flat ? 'relative py-24' : 'relative h-[440svh] lg:h-[480svh]'}>
+            <div className={flat ? '' : 'sticky top-[47svh] flex max-h-[53svh] flex-col justify-start lg:top-16 lg:h-[calc(100svh-4rem)] lg:max-h-none lg:justify-center'}>
+              <div className="pointer-events-auto max-w-md rounded-lg max-lg:border max-lg:border-line max-lg:bg-panel max-lg:p-5">
+                <h2 id="s-explore" className="text-3xl md:text-5xl">{x('See what is inside', 'Lihat apa di dalamnya')}</h2>
+                {flat ? <ol className="mt-6 space-y-4">{TEARDOWN.slice(1, -1).map((q) => <li key={q.id}><Link className="link font-semibold" href={`/explorer?part=${q.part}`}>{l(q.name)}</Link><p className="text-muted">{l(q.about)}</p></li>)}</ol> : <>
+                  <ol className="mt-6 max-lg:flex max-lg:gap-1.5" aria-label={x('Steps', 'Langkah')} data-testid="teardown" data-stop={stop}>{TEARDOWN.map((q, i) => (
+                    <li key={q.id} className="max-lg:flex-1">
+                      <button type="button" aria-current={stop === i ? 'step' : undefined} aria-label={l(q.name)} onClick={() => jump(i)} className="group flex w-full items-center gap-3 rounded-sm py-1 text-left max-lg:h-8">
+                        <span aria-hidden="true" className={`h-1 rounded-full transition-all max-lg:w-full lg:h-[3px] ${stop === i ? 'bg-accent lg:w-8' : i < stop ? 'bg-muted lg:w-4' : 'bg-line lg:w-4'}`} />
+                        <span className={`max-lg:hidden ${stop === i ? 'text-xl font-semibold' : 'text-muted group-hover:text-text'}`}>{l(q.name)}</span>
+                      </button>
+                    </li>))}</ol>
+                  <div className="min-h-32 lg:mt-5" aria-live="polite"><p className="text-xl font-semibold lg:hidden">{l(TEARDOWN[stop].name)}</p><p className="text-lg text-muted max-lg:mt-1 max-lg:text-base">{l(TEARDOWN[stop].about)}</p>
+                    {TEARDOWN[stop].part ? <Link href={`/explorer?part=${TEARDOWN[stop].part}`} className="btn btn-sm mt-4">{x('Look at it closely', 'Lihat dengan dekat')}</Link> : <Link href="/explorer" className="btn btn-sm mt-4">{x('Explore all components', 'Teroka semua komponen')}</Link>}</div></>}
+              </div>
+            </div>
+          </section>
 
           <Section id="build" title={x('Build your first PC', 'Bina PC pertama anda')}>
-            <p className={text}>{x('The guided build has 17 stages. You open the socket, line up the notch and press until the clips close. If a part is the wrong way round, it does not go in, and the guide tells you why.', 'Binaan berpandu mempunyai 17 peringkat. Anda membuka soket, menyejajarkan takuk dan menekan sehingga klip tertutup. Jika bahagian terbalik, ia tidak masuk, dan panduan memberitahu sebabnya.')}</p>
-            <Link href="/build" className="btn mt-6">{x('Open the guided build', 'Buka binaan berpandu')}</Link>
+            <p className={text}>{x('This one is half built. The first memory module is in. Which way round does the second go?', 'Komputer ini separuh siap. Modul memori pertama sudah dipasang. Arah mana yang betul untuk yang kedua?')}</p>
+            <div className="mt-6 flex flex-wrap gap-2" data-testid="module" data-seated={module.seated}>
+              {module.seated ? <button type="button" className="btn" onClick={() => setModule({ turned: false, seated: false, note: null, ok: false })}>{x('Take it out again', 'Keluarkan semula')}</button>
+                : <><button type="button" className="btn" onClick={() => setModule((m) => ({ ...m, turned: !m.turned, note: null }))}>{x('Turn it around', 'Terbalikkan')}</button><button type="button" className="btn" onClick={press}>{x('Press it in', 'Tekan masuk')}</button></>}</div>
+            <p className="mt-4 flex min-h-18 gap-2.5" aria-live="polite">{module.note ? <><Mark tone={module.ok ? 'ok' : 'err'} /><span>{l(module.note)}</span></> : <span className="text-muted">{module.turned ? x('The notch now faces the other way.', 'Takuk kini menghadap arah lain.') : x('Compare the notch in the gold contacts with the ridge in the slot.', 'Bandingkan takuk pada sesentuh emas dengan rabung dalam slot.')}</span>}</p>
+            <p className="mt-3 text-muted">{x('The guided build has 17 stages like this one, from an empty desk to the first start.', 'Binaan berpandu mempunyai 17 peringkat seperti ini, dari meja kosong hingga permulaan pertama.')}</p>
+            <Link href="/build" className="btn mt-5">{x('Open the guided build', 'Buka binaan berpandu')}</Link>
           </Section>
 
           <Section id="mistake" title={x('Learn from your mistakes', 'Belajar daripada kesilapan')}>
@@ -118,6 +155,13 @@ export function Landing() {
               <p className="flex gap-2.5" aria-live="polite"><Mark tone={fits ? 'ok' : 'err'} /><span><b className="font-semibold">{fits ? x('It fits.', 'Ia muat.') : x('It does not fit.', 'Ia tidak muat.')}</b> <span className="text-muted">{clear ? l(clear.detail) : ''}</span></span></p>
             </div>
             <Link href="/compatibility" className="btn mt-6">{x('Check a full parts list', 'Semak senarai bahagian penuh')}</Link>
+          </Section>
+
+          <Section id="air" title={x('Steer the air', 'Kawal aliran udara')} wideText>
+            <p className={text}>{x('Press a fan to turn it around, and see what it does to the temperature during a game.', 'Tekan kipas untuk menterbalikkannya, dan lihat kesannya pada suhu semasa bermain permainan.')}</p>
+            <div className="mt-5 max-w-sm rounded-md max-lg:max-w-none lg:bg-panel/90 lg:p-3"><FanMap fans={air.fans} panel={air.panel} value={fan} heat={flow.caseC} onPick={(f) => { setFan(f); setAir((a) => ({ ...a, fans: { ...a.fans, [f]: { ...a.fans[f], on: true, dir: a.fans[f].dir === 'intake' ? 'exhaust' : 'intake' } } })); }} /></div>
+            <div aria-live="polite" data-testid="home-air" data-path={flow.path}><p className="mt-4 font-semibold">{l(flow.title)}</p><p className="mt-1 text-muted">{x(`Air inside ${Math.round(flow.caseC)} °C, CPU ${Math.round(flow.cpuC)} °C, graphics card ${Math.round(flow.gpuC)} °C.`, `Udara di dalam ${Math.round(flow.caseC)} °C, CPU ${Math.round(flow.cpuC)} °C, kad grafik ${Math.round(flow.gpuC)} °C.`)} {fan && x(`${fanNames[fan]} fan: ${air.fans[fan].dir === 'intake' ? 'blows in' : 'blows out'}.`, `Kipas ${fanNames[fan].toLowerCase()}: ${air.fans[fan].dir === 'intake' ? 'meniup masuk' : 'meniup keluar'}.`)}</p></div>
+            <div className="mt-5 flex flex-wrap gap-2"><Link href="/airflow" className="btn">{x('Open the airflow lab', 'Buka makmal aliran udara')}</Link><button type="button" className="btn btn-quiet" onClick={() => { setAir({ ...airDefault, gpu: 'vantage-g5' }); setFan(null); }}>{x('Reset the fans', 'Set semula kipas')}</button></div>
           </Section>
 
           <Section id="test" title={x('Test your knowledge', 'Uji pengetahuan anda')}>

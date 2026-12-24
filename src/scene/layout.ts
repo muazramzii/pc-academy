@@ -338,3 +338,12 @@ export function cameraView(b: BuildConfiguration, id: ViewId): View {
     }
   }
 }
+
+/** Moves an outline box so that it surrounds the part and not its mounting point. */
+export const ghostOffset = (slot: SlotId, s: V3): V3 => {
+  if (slot === 'pcie1') return [s[0] / 2, -0.14, s[2] / 2];
+  if (slot === 'case' || slot === 'monitor' || slot === 'keyboard' || slot === 'mouse') return [0, s[1] / 2, 0];
+  if (slot === 'psu' || slot.startsWith('fan') || slot.startsWith('bay')) return [0, 0, 0];
+  if (slot === 'motherboard') return [0, 0, 0.05];
+  return [0, 0, s[2] / 2];
+};
