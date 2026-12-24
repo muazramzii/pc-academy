@@ -2,7 +2,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import gsap from 'gsap';
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -110,16 +110,44 @@ function Pulse() {
   return null;
 }
 
-/** Lowers the resolution when frames take too long, then raises it again when there is room. Pauses are not counted. */
-function Adapt({ change }: { change: (dir: 1 | -1) => void }) {
-  const last = useRef(0); const sum = useRef(0); const n = useRef(0);
+/**
+ * Lowers the resolution when frames take too long, then raises it again when there is room. Pauses are not counted: a gap
+ * only measures the drawing time when the frame before it had already asked for the next one.
+ */
+function Adapt({ change, crawl }: { change: (dir: 1 | -1) => void; crawl: () => void }) {
+  const internal = useThree((s) => s.internal); const last = useRef(0); const sum = useRef(0); const n = useRef(0); const slow = useRef(0); const asked = useRef(false);
   useFrame(() => {
-    const now = performance.now(); const gap = now - last.current; last.current = now; if (gap > 250) { sum.current = n.current = 0; return; }
-    sum.current += gap; n.current += 1; if (n.current < 50) return;
+    const now = performance.now(); const gap = now - last.current; last.current = now; const real = asked.current; asked.current = internal.frames > 1;
+    // A few long frames are shaders being prepared. Four in a row are a computer that cannot keep up, and waiting for 50 frames would take a minute.
+    if (gap > 250) { sum.current = n.current = 0; slow.current = real ? slow.current + 1 : 0; if (slow.current >= 4) { slow.current = 0; crawl(); } return; }
+    slow.current = 0; sum.current += gap; n.current += 1; if (n.current < 50) return;
     const mean = sum.current / n.current; sum.current = n.current = 0; if (mean > 24) change(-1); else if (mean < 17.5) change(1);
   });
   return null;
 }
+
+/**
+ * The lights that parts reflect. The light map is painted again each time this component renders, which costs more than the
+ * whole scene, so it only takes plain values and renders again when one of them changes.
+ */
+const Studio = memo(function Studio({ size, strength, wall, warm, cold }: { size: number; strength: number; wall: string; warm: string; cold: string }) {
+  return (
+    <Environment resolution={size} frames={1} environmentIntensity={strength}>
+      <color attach="background" args={[wall]} />
+      <Lightformer form="rect" intensity={4.2} color={warm} position={[0, 6, 3]} rotation-x={Math.PI / 2} scale={[9, 3.4, 1]} />
+      <Lightformer form="rect" intensity={2.4} position={[-6, 2.4, 3]} rotation-y={Math.PI / 2} scale={[4.4, 3.2, 1]} />
+      <Lightformer form="rect" intensity={2} color={cold} position={[6, 3, 2]} rotation-y={-Math.PI / 2} scale={[2.6, 5, 1]} />
+      <Lightformer form="rect" intensity={1.5} position={[0, 1.8, 8]} rotation-y={Math.PI} scale={[8, 0.9, 1]} />
+    </Environment>
+  );
+});
+
+/** Soft shadow where things touch the desk. Each render draws it for 60 more frames, so it renders when something is about to move. */
+const Contact = memo(function Contact({ y }: { y: number }) {
+  const [, again] = useState(0);
+  useEffect(() => onWake((ms) => { if (ms > 500) again((n) => n + 1); }), []);
+  return <ContactShadows frames={60} position={[0, y, 0]} scale={18} resolution={512} blur={2.2} opacity={0.42} far={3} />;
+});
 
 /** Soft glow around lit parts only. Ordinary surfaces stay below the threshold. */
 function Bloom() {
@@ -187,6 +215,7 @@ export function Stage({ children, view, viewKey = 0, controls = true, minDistanc
     const next = dir > 0 ? Math.min(top, scale + 0.1) : Math.max(Math.min(0.6, top), scale - 0.15);
     if (dir < 0 && chosen === 'auto' && next <= 0.7 && quality !== 'low') { useAutoQuality.getState().lower(); setScale(1); } else setScale(next);
   };
+  const crawl = () => { if (chosen === 'auto') useAutoQuality.setState({ level: 'low' }); setTop(0.6); setScale(0.6); };
   useEffect(() => { wake(); }, [chosen, auto, theme, place, transparent, floor]);
   useEffect(() => { setOk(hasWebGL()); }, []);
   useEffect(() => {
@@ -227,13 +256,7 @@ export function Stage({ children, view, viewKey = 0, controls = true, minDistanc
             </directionalLight>
             <directionalLight position={[7, 3.5, 8]} intensity={0.5} color={look.fill} />
             <directionalLight position={[-3, 5, -10]} intensity={0.9} color={look.fill} />
-            <Environment key={`${p.env}${room ? place : ''}${day}`} resolution={p.env} frames={1} environmentIntensity={day ? 0.85 : 0.8}>
-              <color attach="background" args={[look.env[day]]} />
-              <Lightformer form="rect" intensity={4.2} color={look.key} position={[0, 6, 3]} rotation-x={Math.PI / 2} scale={[9, 3.4, 1]} />
-              <Lightformer form="rect" intensity={2.4} position={[-6, 2.4, 3]} rotation-y={Math.PI / 2} scale={[4.4, 3.2, 1]} />
-              <Lightformer form="rect" intensity={2} color={look.fill} position={[6, 3, 2]} rotation-y={-Math.PI / 2} scale={[2.6, 5, 1]} />
-              <Lightformer form="rect" intensity={1.5} position={[0, 1.8, 8]} rotation-y={Math.PI} scale={[8, 0.9, 1]} />
-            </Environment>
+            <Studio key={`${p.env}${room ? place : ''}${day}`} size={p.env} strength={day ? 0.85 : 0.8} wall={look.env[day]} warm={look.key} cold={look.fill} />
             {floor && room && <Room shadow={p.shadow > 0} />}
             {floor && !room && (
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.012, 0]} receiveShadow>
@@ -241,12 +264,12 @@ export function Stage({ children, view, viewKey = 0, controls = true, minDistanc
                 <meshStandardMaterial color={['#46525f', '#dfe5ec'][day]} roughness={0.85} metalness={0} envMapIntensity={0.4} transparent alphaMap={poolAlpha()} />
               </mesh>
             )}
-            {floor && p.contact && <ContactShadows frames={60} position={[0, room ? 0.03 : 0.002, 0]} scale={18} resolution={512} blur={2.2} opacity={0.42} far={3} />}
+            {floor && p.contact && <Contact y={room ? 0.03 : 0.002} />}
             <group dispose={null}>{children}</group>
             <OrbitControls makeDefault enabled={controls} touches={holding ? TOUCH_HELD : TOUCH} enableDamping dampingFactor={0.09} rotateSpeed={0.9 * speed} zoomSpeed={speed} panSpeed={speed} minDistance={minDistance} maxDistance={maxDistance} maxPolarAngle={floor ? Math.PI * 0.53 : Math.PI} />
             <Rig view={view} n={viewKey} adapt={adapt} />{!controls && <FreeScroll />}
-            <Pulse /><Adapt change={adjust} />{p.bloom && !transparent && <Bloom />}
-            <Ready onReady={() => { setReady(true); onReady?.(); }} onSlow={() => { if (chosen === 'auto') useAutoQuality.setState({ level: 'low' }); setTop(0.6); setScale(0.6); }} />
+            <Pulse /><Adapt change={adjust} crawl={crawl} />{p.bloom && !transparent && <Bloom />}
+            <Ready onReady={() => { setReady(true); onReady?.(); }} onSlow={crawl} />
           </Canvas>
         </Boundary>
       )}

@@ -2,6 +2,17 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 2.0.1 (2026-12-25)
+
+### Fixed
+
+- The light that parts reflect was painted again at every temperature reading in the airflow and performance labs. Computers without a graphics card now draw these labs about five times faster
+- Automatic graphics quality also reacts when single frames take longer than a quarter of a second. Such frames were taken for pauses, so the slowest computers could stay on High
+
+### Tests
+
+- Browser tests against the live site accept the refused Cloudflare analytics script
+
 ## 2.0.0 (2026-12-25)
 
 The realistic hardware update. Progress and builds saved by version 1 are kept.

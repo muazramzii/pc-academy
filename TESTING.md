@@ -46,6 +46,8 @@ Every test fails on a script error, a console error or a failed request, which i
 | Performance lab, running | 0.007 → 0.036 | 50 → 47 | 1336 → 802 | 627 → 712 | 1925 → 2075 |
 | Academy | 0 → 0 | 60 → 60 | none | 432 → 560 | no 3D |
 
+Without a graphics card (Chrome with software rendering, airflow lab with the computer running) version 2.0.0 drew 9 frames in 8 seconds and version 2.0.1 draws 46. With a graphics card the two versions measure the same.
+
 The models have more detail, so a page loads about 100 KB more, and the performance lab runs slightly slower at High while the airflow is shown. **Auto** steps down when frames are slow.
 
 ## Last local run
@@ -55,8 +57,8 @@ The models have more detail, so a page loads about 100 KB more, and the performa
 | Suite | Result |
 | --- | --- |
 | Unit and integration | 330 passed |
-| Browser, Google Chrome, all files | 102 passed |
-| Browser, Microsoft Edge, all files | 102 passed |
+| Browser, Google Chrome, all files | 103 passed |
+| Browser, Microsoft Edge, all files, version 2.0.0 | 102 passed |
 | `npm audit` | 0 known vulnerabilities |
 
 ## Checks by eye
