@@ -70,6 +70,7 @@
   .btn-lg { min-height: 3.1rem; padding: 0.7rem 1.5rem; font-size: 1rem; }
   .btn-sm { min-height: 2rem; padding: 0.25rem 0.65rem; font-size: 0.82rem; border-radius: var(--radius-sm); }
   .btn[aria-pressed='true'], .btn[aria-pressed='true']:hover:not(:disabled) { background: var(--text); color: var(--bg); }
+  .btn[aria-pressed='true']:disabled { opacity: 1; }
   .field { min-height: 2.5rem; width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 0.4rem 0.7rem; font-size: 0.92rem; }
   .link { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
   .link:hover { text-decoration-thickness: 2px; }
