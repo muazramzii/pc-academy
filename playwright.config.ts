@@ -1,0 +1,27 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = Number(process.env.E2E_PORT ?? 3100);
+// PW_CHANNEL=chrome or msedge uses a browser that is already installed instead of the one Playwright downloads.
+const channel = process.env.PW_CHANNEL;
+const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, channel };
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 3,
+  retries: process.env.CI ? 1 : 0,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    trace: 'retain-on-failure',
+    launchOptions: { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
+  },
+  projects: [
+    { name: 'desktop', use: desktop },
+    { name: 'mobile', testMatch: /layout\.spec\.ts/, use: { ...devices['Pixel 7'], channel } },
+  ],
+  webServer: { command: 'node scripts/start.mjs', port: PORT, env: { PORT: String(PORT), HOSTNAME: '127.0.0.1' }, reuseExistingServer: !process.env.CI, timeout: 60_000 },
+});
