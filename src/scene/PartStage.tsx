@@ -9,6 +9,7 @@ import type { BuildConfiguration, Category, SlotId } from '@/sim/types';
 import { prefersReducedMotion, useLang } from '@/store/settings';
 import { boardLayout, boardMatrix, focusView, slotPose, type V3, type View } from './layout';
 import { BoardModel, CaseModel, Fan, PartModel } from './models';
+import { wake } from './pulse';
 import { Stage } from './Stage';
 
 /** Turns each model from its mounting pose to a pose that shows its best side. */
@@ -130,6 +131,7 @@ export default function PartStage({ id, other, explode = 0, see = false, spin = 
   const go = (v: View) => { setView(v); setN((k) => k + 1); };
   const list = useMemo(() => (spots && !other ? hotspots(getPart(id), (b) => { const m = getPart(b); return boardLayout(m as Parameters<typeof boardLayout>[0]) as never; }) : []), [id, other, spots]);
   useEffect(() => { go(FRONT); }, [id, other, reset]);
+  useEffect(() => { wake(1200); });
   const speed = spin ? 9 * (prefersReducedMotion() ? 0.12 : 1) : 0;
   const shared = other && sizes[id] && sizes[other] ? 1.5 / Math.max(sizes[id], sizes[other]) : undefined;
   const size = (k: string) => (r: number) => setSizes((s) => (s[k] === r ? s : { ...s, [k]: r }));
@@ -215,7 +217,7 @@ export function InstallStage({ id, at, label, fallback, className }: { id: strin
 function useFrameless(ref: RefObject<THREE.Group | null>, normal: THREE.Vector3, distance: number) {
   useEffect(() => {
     let raf = 0; let tries = 0;
-    const apply = () => { if (ref.current) ref.current.position.copy(normal).multiplyScalar(distance); else if (tries++ < 240) raf = requestAnimationFrame(apply); };
+    const apply = () => { if (ref.current) { ref.current.position.copy(normal).multiplyScalar(distance); wake(300); } else if (tries++ < 240) raf = requestAnimationFrame(apply); };
     apply(); return () => cancelAnimationFrame(raf);
   }, [ref, normal, distance]);
 }

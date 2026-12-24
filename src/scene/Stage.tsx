@@ -69,9 +69,14 @@ function FreeScroll() {
 function Rig({ view, n, adapt }: { view: View; n: number; adapt?: boolean }) {
   const camera = useThree((s) => s.camera); const get = useThree((s) => s.get);
   const controls = useThree((s) => s.controls) as unknown as Controls | null;
-  const first = useRef(true);
+  const first = useRef(true); const last = useRef(n); const dragged = useRef(false);
+  // The view is framed again when its shape changes, for example when a panel opens, unless the learner has moved it.
+  const shape = useThree((s) => (adapt ? Math.round(Math.min(1.8, Math.max(0.8, s.size.height / Math.max(1, s.size.width))) * 5) : 0));
+  useEffect(() => { if (!controls) return; const f = () => { dragged.current = true; }; controls.addEventListener('start', f); return () => controls.removeEventListener('start', f); }, [controls]);
   useEffect(() => {
     if (!controls) return;
+    if (last.current === n && dragged.current) return;
+    last.current = n; dragged.current = false;
     // A tall, narrow view shows less from side to side, so it steps back and centres on the case.
     const { width, height } = get().size; const aspect = width / Math.max(1, height); const v = aspect < 1.2 && view.narrow ? view.narrow : view;
     const k = adapt ? Math.min(1.8, Math.max(1, 1 / aspect)) : 1; const goal = new THREE.Vector3(...v.target); const end = new THREE.Vector3(...v.pos).sub(goal).multiplyScalar(k).add(goal);
@@ -90,15 +95,18 @@ function Rig({ view, n, adapt }: { view: View; n: number; adapt?: boolean }) {
     // Dragging takes over at once.
     const stop = () => move.kill(); controls.addEventListener('start', stop);
     return () => { move.kill(); controls.removeEventListener('start', stop); };
-  }, [n, controls]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [n, controls, shape]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
 /** Asks for frames while something is happening. See pulse.ts. */
 function Pulse() {
-  const invalidate = useThree((s) => s.invalidate);
+  const invalidate = useThree((s) => s.invalidate); const shadows = useThree((s) => s.gl.shadowMap); const odd = useRef(false);
   useEffect(() => { invalidate(); return onWake(() => invalidate()); }, [invalidate]);
-  useFrame(() => { if (awake()) invalidate(); });
+  useEffect(() => { const stop = [useSettings.subscribe(() => wake()), useAutoQuality.subscribe(() => wake())]; return () => stop.forEach((f) => f()); }, []);
+  // Turning fans do not change a shadow anyone can see, so a running computer keeps the shadows it has. While parts move,
+  // every second frame is enough. Drawing shadows costs as much as drawing the scene itself.
+  useFrame(() => { const on = awake(); if (on) invalidate(); odd.current = !odd.current; shadows.autoUpdate = false; if (on && odd.current) shadows.needsUpdate = true; });
   return null;
 }
 
@@ -179,7 +187,7 @@ export function Stage({ children, view, viewKey = 0, controls = true, minDistanc
     const next = dir > 0 ? Math.min(top, scale + 0.1) : Math.max(Math.min(0.6, top), scale - 0.15);
     if (dir < 0 && chosen === 'auto' && next <= 0.7 && quality !== 'low') { useAutoQuality.getState().lower(); setScale(1); } else setScale(next);
   };
-  useEffect(() => { wake(); });
+  useEffect(() => { wake(); }, [chosen, auto, theme, place, transparent, floor]);
   useEffect(() => { setOk(hasWebGL()); }, []);
   useEffect(() => {
     const el = host.current; if (!el) return;

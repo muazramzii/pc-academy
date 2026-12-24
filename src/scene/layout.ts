@@ -298,6 +298,8 @@ export function cablePath(b: BuildConfiguration, id: CableId, attached: boolean,
 }
 
 export interface View { pos: V3; target: V3; /** Used instead when the view is taller than it is wide. */ narrow?: { pos: V3; target: V3 } }
+/** The bench before the first part: the mat and the tools on it, not the wall behind. */
+export const EMPTY_BENCH: View = { pos: [-0.8, 8.4, 13], target: [-1.3, 0.7, 0], narrow: { pos: [-1.6, 8.6, 12.4], target: [-1.8, 0.6, 0] } };
 export const HOME: View = { pos: [3.1, 4.7, 14.6], target: [1.5, 2.1, 0], narrow: { pos: [1.9, 4.4, 13.2], target: [0.2, 2.2, 0] } };
 
 /** Camera view for a slot or cable. */

@@ -18,12 +18,12 @@ function Sheet({ path, name, date, print }: { path: LearningPath; name: string; 
   const when = new Intl.DateTimeFormat(lang === 'ms' ? 'ms-MY' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(y, m - 1, d));
   return (
     <div className="@container"><article data-testid={print ? undefined : 'certificate'} className="flex aspect-[297/210] w-full flex-col justify-between bg-white text-[#0f172a]">
-      <div className="flex flex-1 flex-col px-[7cqw] pt-[6cqw]">
+      <div className="flex flex-1 flex-col px-[7cqw] pt-[7cqw]">
         <p className="text-[2.1cqw] font-bold tracking-tight">PC Academy</p>
-        <h3 className="mt-[5cqw] text-[2.3cqw] font-medium tracking-normal text-[#4b5a70]">{x('Learning completion certificate', 'Sijil tamat pembelajaran')}</h3>
+        <h3 className="mt-[7cqw] text-[2.3cqw] font-medium tracking-normal text-[#4b5a70]">{x('Learning completion certificate', 'Sijil tamat pembelajaran')}</h3>
         <p className="mt-[1.2cqw] min-h-[1.2em] border-b-2 border-[#0f172a] pb-[0.8cqw] text-[5.2cqw] font-bold leading-[1.15] tracking-tight">{name.trim() || '\u00a0'}</p>
         <p className="mt-[2.2cqw] max-w-[70cqw] text-[2.2cqw] leading-snug">{x(`completed the ${l(path.title)} path, with ${path.topics.length} of ${path.topics.length} modules finished.`, `telah menamatkan laluan ${l(path.title)}, dengan ${path.topics.length} daripada ${path.topics.length} modul selesai.`)}</p>
-        <p className="mt-[1.6cqw] max-w-[78cqw] text-[1.45cqw] leading-snug text-[#4b5a70]">{path.topics.map((t) => l(t.name)).join(', ')}.</p>
+        <p className="mt-[2cqw] max-w-[78cqw] text-[1.65cqw] leading-snug text-[#4b5a70]">{path.topics.map((t) => l(t.name)).join(', ')}.</p>
         <div className="mt-auto flex items-end justify-between gap-[4cqw] pb-[3cqw] text-[1.45cqw] leading-snug"><p><span className="block text-[#4b5a70]">{x('Completed on', 'Tarikh tamat')}</span><span className="text-[1.9cqw] font-semibold">{when}</span></p><p className="max-w-[44cqw] text-right text-[#4b5a70]">{x('This is a PC Academy learning completion certificate, not an accredited professional qualification.', 'Ini ialah sijil tamat pembelajaran PC Academy, bukan kelayakan profesional yang bertauliah.')}</p></div>
       </div>
       <Contacts />

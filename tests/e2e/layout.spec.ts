@@ -1,10 +1,11 @@
+import { career } from '../../src/data/career';
 import { expect, prefs, test } from './helpers';
 
 const GROUPS = {
   reading: ['/', '/academy', '/academy/air-cooling', '/glossary', '/about', '/settings'],
-  results: ['/progress', '/achievements', '/challenges', '/challenges/list-1', '/troubleshoot'],
+  results: ['/progress', '/achievements', '/challenges', '/challenges/list-1', '/troubleshoot', '/career'],
   labs: ['/compatibility', '/budget', '/performance', '/bios', '/explorer'],
-  simulator: ['/demo', '/workshop', '/build', '/challenges/tidy-cables', '/troubleshoot/silent-computer'],
+  simulator: ['/demo', '/workshop', '/build', '/challenges/tidy-cables', '/troubleshoot/silent-computer', '/airflow', '/os-install', '/career/' + career[0].id],
 };
 
 for (const [name, paths] of Object.entries(GROUPS)) for (const lang of ['en', 'ms'] as const) test(`${name} pages fit the screen in ${lang}`, async ({ page }) => {

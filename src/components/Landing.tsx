@@ -174,7 +174,7 @@ export function Landing() {
           <Section id="ready" title={x('Ready when you are', 'Sedia apabila anda sedia')}>
             <p className={text}>{x('Your progress is saved in this browser as you go.', 'Kemajuan anda disimpan dalam pelayar ini.')}</p>
             {cta}
-            <button type="button" className="link mt-5 text-sm" onClick={() => router.push('/about')}>{x('How the simulation works', 'Cara simulasi berfungsi')}</button>
+            <button type="button" className="link mt-3 min-h-10 text-sm" onClick={() => router.push('/about')}>{x('How the simulation works', 'Cara simulasi berfungsi')}</button>
           </Section>
         </div>
       </div>

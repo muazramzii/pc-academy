@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { awayAt, LAST, panelOffAt } from '@/data/teardown';
 import { part } from '@/sim/build';
 import type { BuildConfiguration, L, SlotId } from '@/sim/types';
+import { wake } from './pulse';
 import { prefersReducedMotion } from '@/store/settings';
 import { Airflow } from './Airflow';
 import { Cables } from './Cables';
@@ -33,10 +34,10 @@ function Away({ slot, p, children }: { slot: SlotId; p: RefObject<number>; child
 /** A module held over its slot until it is turned the right way and pressed in. */
 function Lifted({ turned, seated, children }: { turned: boolean; seated: boolean; children: ReactNode }) {
   const ref = useRef<THREE.Group>(null);
-  useFrame(({ invalidate }, dt) => {
+  useFrame((_, dt) => {
     const g = ref.current!; const d = prefersReducedMotion() ? 1 : 1 - Math.exp(-8 * Math.min(dt, 0.05)); const z = seated ? 0 : 1.15; const a = turned ? 0 : Math.PI;
     g.position.z += (z - g.position.z) * d; g.rotation.z += (a - g.rotation.z) * d;
-    if (Math.abs(z - g.position.z) > 0.001 || Math.abs(a - g.rotation.z) > 0.001) invalidate();
+    if (Math.abs(z - g.position.z) > 0.001 || Math.abs(a - g.rotation.z) > 0.001) wake(150);
   });
   return <group ref={ref} position={[0, 0, seated ? 0 : 1.15]} rotation={[0, 0, turned ? 0 : Math.PI]}>{children}</group>;
 }
@@ -80,9 +81,9 @@ export function HeroScene({ build: b, along, turning, panel, on, led, air, modul
   const [stop, setStop] = useState(0); const [hover, setHover] = useState<SlotId | null>(null); const gl = useThree((q) => q.gl);
   const eased = useRef(0);
   const bm = useMemo(() => boardMatrix(b), [b]); const mb = part(b, 'motherboard', 'motherboard')!; const box = part(b, 'case', 'case')!;
-  useFrame(({ invalidate }, dt) => {
+  useFrame((_, dt) => {
     const d = Math.min(dt, 0.05); const calm = prefersReducedMotion(); const goalS = calm ? Math.round(along.current) : along.current;
-    if ((turning && !calm) || Math.abs(eased.current - goalS) > 0.0005) invalidate();
+    if ((turning && !calm) || Math.abs(eased.current - goalS) > 0.0005) wake(150);
     eased.current = calm ? goalS : THREE.MathUtils.damp(eased.current, goalS, 7, d);
     if (turning && !calm) clock.current += d;
     const goal = turning && !calm ? Math.sin(clock.current * 0.26) * 0.55 - 0.12 : 0;
@@ -92,6 +93,7 @@ export function HeroScene({ build: b, along, turning, panel, on, led, air, modul
     const now = Math.floor(eased.current * 4 + 0.001) / 4; if (now !== stop) setStop(now);
   });
   useEffect(() => () => { gl.domElement.style.cursor = ''; }, [gl]);
+  useEffect(() => { wake(900); });
   const open = panelOffAt(stop); const bare = stop >= 5.75 && stop < LAST - 0.5;
   const spin = on ? 20 * (prefersReducedMotion() ? 0.12 : 1) : 0;
   const place = (slot: SlotId, model: ReactNode) => {

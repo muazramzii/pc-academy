@@ -202,7 +202,8 @@ export function WorkshopScene({ hint, heat, hideDesk, tray }: { hint?: Selection
     list.forEach((m) => { m.transparent = xray; m.opacity = xray ? 0.16 : 1; m.depthWrite = !xray; m.needsUpdate = true; });
     return () => list.forEach((m) => { m.transparent = false; m.opacity = 1; m.depthWrite = true; m.needsUpdate = true; });
   }, [xray, b.slots.case?.id]);
-  useEffect(() => { wake(2200); });
+  // Temperatures arrive several times a second and move nothing, so they are left out here.
+  useEffect(() => { wake(2200); }, [s, hint?.slot, hint?.cable, tray, hover, twitch, lang]);
 
   const pick = (sel: Selection) => { if (!held) s.select(sel, false); };
   const show = (slot: SlotId) => !(isolate && selected?.slot) || selected.slot === slot;

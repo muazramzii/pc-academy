@@ -1,6 +1,7 @@
 /*
  * Frames are drawn on request. A scene that nothing moves in costs no GPU time, which keeps laptops cool and quiet.
  * State changes call `wake`, and running fans or pulsing guides keep asking for the next frame themselves.
+ * Shadows are drawn again only while a scene is awake, so anything that moves a shadow has to call `wake`.
  */
 let until = 0;
 const listeners = new Set<() => void>();

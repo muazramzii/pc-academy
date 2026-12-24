@@ -25,10 +25,10 @@ export function Glow({ g, p, rot, on, phase = 0, strength = 1 }: { g: THREE.Buff
   return <mesh geometry={g} material={mat} position={p} rotation={rot} />;
 }
 
-const sticker = () => labelMat('fanhub', () => labelTexture('fanhub', 256, 256, { bg: '#e8ebef', fg: '#22262d', lines: [{ t: 'Breeze', s: 0.2, y: 0.42, x: 0.5, a: 'center' }, { t: '120 PWM', s: 0.1, y: 0.6, x: 0.5, a: 'center', w: 500 }] }), 0.1, 0.45);
+const sticker = (brand: string, note: string) => labelMat(`fanhub-${brand}`, () => labelTexture(`fanhub-${brand}`, 256, 256, { bg: '#e8ebef', fg: '#22262d', lines: [{ t: brand, s: brand.length > 6 ? 0.17 : 0.2, y: 0.42, x: 0.5, a: 'center' }, { t: note, s: 0.1, y: 0.6, x: 0.5, a: 'center', w: 500 }] }), 0.1, 0.45);
 
 /** Fan with its frame. Air leaves on the strut side, at negative z. */
-export function Fan({ size = 1.2, depth = 0.25, spin = 0, light = false, frame = true, lit, count = 9 }: { size?: number; depth?: number; spin?: Spin; light?: boolean; frame?: boolean; lit?: boolean; count?: number }) {
+export function Fan({ size = 1.2, depth = 0.25, spin = 0, light = false, frame = true, lit, count = 9, brand = 'Breeze', note = '120 PWM' }: { size?: number; depth?: number; spin?: Spin; light?: boolean; frame?: boolean; lit?: boolean; count?: number; brand?: string; note?: string }) {
   const ref = useRef<THREE.Group>(null); const v = useRef(0);
   useFrame(({ invalidate }, dt) => { if (spin > 0 || v.current > 0.02) invalidate(); v.current = THREE.MathUtils.damp(v.current, spin, 1.6, Math.min(dt, 0.05)); if (ref.current) ref.current.rotation.z -= v.current * Math.min(dt, 0.05); });
   const R = size / 2 - 0.045; const ring = geo(`ring${R}`, () => new THREE.TorusGeometry(R + 0.012, 0.012, 8, 72)); const corner = size / 2 - 0.09;
@@ -46,7 +46,7 @@ export function Fan({ size = 1.2, depth = 0.25, spin = 0, light = false, frame =
       <group ref={ref}>
         <mesh geometry={blades(R - 0.02, count, depth * 0.72)} material={light ? M.bladeLight : M.blade} castShadow />
         <C r={R * 0.33} r2={R * 0.34} h={depth * 0.7} p={[0, 0, 0.012]} rot={[Math.PI / 2, 0, 0]} m={M.plastic} seg={36} />
-        <X g={geo(`hub${R}`, () => new THREE.CircleGeometry(R * 0.27, 36))} m={sticker()} p={[0, 0, depth * 0.35 + 0.0135]} shadow={false} />
+        <X g={geo(`hub${R}`, () => new THREE.CircleGeometry(R * 0.27, 36))} m={sticker(brand, note)} p={[0, 0, depth * 0.35 + 0.0135]} shadow={false} />
       </group>
     </group>
   );

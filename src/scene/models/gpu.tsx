@@ -75,7 +75,7 @@ export function GpuModel({ part, spin = 0, explode: e = 0, lit = false }: { part
           <B s={[L * 0.36, 0.022, 0.012]} p={[L * 0.25, -T + 0.15, W + 0.018]} r={0.004} m={trim} />
           <X g={plane(Math.min(1.25, L * 0.48), 0.15)} m={lab(look.shroud, 's')} p={[Math.min(1.25, L * 0.48) / 2 + 0.14, -T / 2 + 0.02, W + 0.0182]} shadow={false} />
         </Bake>
-        {Array.from({ length: fans }, (_, i) => <group key={i} position={[fx(i), -T + 0.1, W / 2 + 0.03]} rotation={[Math.PI / 2, 0, 0]}><Fan size={fd} depth={0.13} spin={i % 2 ? -spin : spin} frame={false} count={11} /></group>)}
+        {Array.from({ length: fans }, (_, i) => <group key={i} position={[fx(i), -T + 0.1, W / 2 + 0.03]} rotation={[Math.PI / 2, 0, 0]}><Fan size={fd} depth={0.13} brand="Vantage" note="12 V DC" spin={i % 2 ? -spin : spin} frame={false} count={11} /></group>)}
         {strip && <Glow g={box(L * 0.3, 0.026, 0.014, 0.005)} p={[L * 0.72, -T + 0.16, W + 0.018]} on={lit || spin > 0} />}
       </group>
       <Many g={cyl(0.02, 0.02, 0.012, 10)} m={M.nickel} at={[[0.05, 0.068, W + 0.05]]} shadow={false} />

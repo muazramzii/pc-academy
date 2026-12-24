@@ -1,5 +1,6 @@
 // Builds the whole site as plain files in "out", with the same security headers as the Node.js server.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -18,9 +19,20 @@ for (const dir of (await readdir('out', { recursive: true, withFileTypes: true }
   await rm(from, { recursive: true });
 }
 
+// The shared policy allows inline scripts, because the Node.js server cannot know them in advance. Finished files can be
+// stricter: each page lists the fingerprints of its own inline scripts, and the browser refuses every other one.
+let pages = 0;
+for (const file of (await readdir('out', { recursive: true })).filter((f) => f.endsWith('.html'))) {
+  const full = path.join('out', file); const html = await readFile(full, 'utf8');
+  const prints = new Set([...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`));
+  const policy = `<meta http-equiv="Content-Security-Policy" content="script-src 'self' ${[...prints].join(' ')}; object-src 'none'; base-uri 'none'"/>`;
+  const start = html.match(/<meta charSet="utf-8"\/>/i); if (!start || html.slice(0, start.index).includes('<script')) throw new Error(`${file}: the policy has to come before the first script`);
+  await writeFile(full, html.replace(start[0], () => start[0] + policy)); pages += 1;
+}
+
 const headers = JSON.parse(await readFile('security-headers.json', 'utf8'));
 await writeFile('out/_headers', [
   '/*', ...headers.map((h) => `  ${h.key}: ${h.value}`), '',
   '/_next/static/*', '  Cache-Control: public, max-age=31536000, immutable', '',
 ].join('\n'));
-console.log('Static site written to out/');
+console.log(`Static site written to out/ with a script policy on ${pages} pages`);

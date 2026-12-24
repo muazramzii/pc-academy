@@ -27,7 +27,7 @@ export function AcademyIndex() {
           return (
             <section key={p.id} data-path={p.id} data-done={n} className="flex flex-col"><h3 className="text-xl">{l(p.title)}</h3><p className="mt-1.5 text-muted lg:min-h-18">{l(p.about)}</p>
               <ol className="mt-4 border-t border-line">{p.topics.map((q) => <li key={q.lesson} className="border-b border-line"><Link href={`/academy/${q.lesson}`} className="group flex gap-3 py-2.5"><Mark tone={done.includes(q.lesson) ? 'ok' : 'muted'} /><span className="group-hover:underline">{l(q.name)}{done.includes(q.lesson) && <span className="sr-only">, {x('finished', 'selesai')}</span>}</span></Link></li>)}</ol>
-              <p className="mt-3 text-sm text-muted">{x('Practise in', 'Berlatih di')} {p.practice.map((q, i) => <span key={q.href}>{i > 0 && x(' and ', ' dan ')}<Link href={q.href} className="link">{l(q.name)}</Link></span>)}.</p>
+              <p className="mt-3 text-sm text-muted">{x('Practise in', 'Berlatih di')} {p.practice.map((q, i) => <span key={q.href}>{i > 0 && x(' and ', ' dan ')}<Link href={q.href} prefetch={false} className="link">{l(q.name)}</Link></span>)}.</p>
               <p className="mt-auto flex items-center justify-between gap-4 pt-4"><span className="text-sm tabular-nums">{x(`${n} of ${p.topics.length} finished`, `${n} daripada ${p.topics.length} selesai`)}</span>{go ? <Link href={`/academy/${go.lesson}`} className="btn btn-sm">{n ? x('Continue', 'Sambung') : x('Start this path', 'Mula laluan ini')}</Link> : <Link href="/progress#certificates" className="btn btn-sm">{x('Get the certificate', 'Dapatkan sijil')}</Link>}</p>
             </section>
           ); })}</div></section>
