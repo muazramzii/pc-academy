@@ -4,7 +4,7 @@ The simulation is deterministic. The same build and the same attempt number alwa
 
 ## Start-up states
 
-`simulateBoot` moves through these states and stops at the first problem that would stop a real computer.
+`evaluateBoot` moves through these states and stops at the first problem that would stop a real computer.
 
 | State | Meaning | Typical reason to stop here |
 | --- | --- | --- |

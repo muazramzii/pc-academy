@@ -81,7 +81,7 @@ src/scene     Three.js models and scenes (reads the build, never decides)
 src/components, src/app   interface and routes
 ```
 
-One plain object, `BuildConfiguration`, describes a computer. The 3D view, the 2D view, the compatibility checks, the boot sequence and the thermal model all read that object. The interface sends actions such as `install` or `connect`; `applyAction` accepts or refuses them and explains why. When you press the power button, `simulateBoot` walks through the start-up states and stops at the first fault that would stop a real computer.
+One plain object, `BuildConfiguration`, describes a computer. The 3D view, the 2D view, the compatibility checks, the boot sequence and the thermal model all read that object. The interface sends actions such as `install` or `connect`; `applyAction` accepts or refuses them and explains why. When you press the power button, `evaluateBoot` walks through the start-up states and stops at the first fault that would stop a real computer.
 
 Read more in [ARCHITECTURE.md](ARCHITECTURE.md), [HARDWARE_SIMULATION.md](HARDWARE_SIMULATION.md) and [COMPATIBILITY_RULES.md](COMPATIBILITY_RULES.md).
 

@@ -22,7 +22,7 @@ Dependencies point upward in this table. `src/sim` never imports React, Three.js
 2. The workshop store (`src/store/workshop.ts`) turns that into an `Action`.
 3. `applyAction` in `src/sim/assembly.ts` checks compatibility, orientation, dependencies and safety. It returns a new build or a refusal with a code and a message in both languages.
 4. The store records undo history, mistakes and unsafe attempts, plays a sound with a visible caption, and updates the view.
-5. The power button calls `simulateBoot` in `src/sim/boot.ts`. The result is a list of timed events. The store plays them back, and the lights, fans, monitor and captions follow.
+5. The power button calls `evaluateBoot` in `src/sim/boot.ts`. The result is a list of timed events. The store plays them back, and the lights, fans, monitor and captions follow.
 
 Demo, guided build, missions, challenges and the free workshop share this path. They differ in the starting build and in what they watch for.
 

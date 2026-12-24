@@ -5,7 +5,7 @@
 | `npm run typecheck` | TypeScript in strict mode |
 | `npm run lint` | ESLint with the Next.js rules |
 | `npm run test:unit` | Compatibility, assembly, boot, thermal model, content and the demo script |
-| `npm run test:integration` | A complete build, recovery from mistakes, every mission, BIOS, saved builds, language, stored progress |
+| `npm run test:integration` | All 17 guided stages in three different orders, a complete free build, recovery from mistakes, every mission, BIOS, saved builds, language, stored progress |
 | `npm run test:e2e` | The production build in a real browser |
 
 ## Browser tests
@@ -30,7 +30,7 @@ Set `PW_CHANNEL=chrome` or `msedge` to use an installed browser.
 | Suite | Result |
 | --- | --- |
 | Unit | 155 passed |
-| Integration | 48 passed |
+| Integration | 51 passed |
 | Browser | 54 passed |
 | `npm audit` | 0 known vulnerabilities |
 
