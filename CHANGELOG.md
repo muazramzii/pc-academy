@@ -7,7 +7,8 @@ This project follows [semantic versioning](https://semver.org).
 ### Fixed
 
 - The light that parts reflect was painted again at every temperature reading in the airflow and performance labs. Computers without a graphics card now draw these labs about five times faster
-- Automatic graphics quality also reacts when single frames take longer than a quarter of a second. Such frames were taken for pauses, so the slowest computers could stay on High
+- Automatic graphics quality starts at Low when the browser has no graphics card to draw with, and it reacts when single frames take longer than a quarter of a second. Such frames were taken for pauses, so the slowest computers could stay on High
+- Anything typed or chosen before the scripts of a page arrive now counts. On a slow connection the glossary search, part lists, budget and settings showed the new value and kept the old one
 
 ### Tests
 

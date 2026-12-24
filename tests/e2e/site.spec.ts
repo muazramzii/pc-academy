@@ -54,7 +54,15 @@ test('the glossary search narrows and recovers', async ({ page }) => {
   await page.goto('/glossary');
   await page.getByRole('searchbox').or(page.getByLabel('Search')).first().fill('throttling');
   await expect(page.locator('[data-term]').first()).toBeVisible();
-  expect(await page.locator('[data-term]').count()).toBeLessThan(10);
+  await expect.poll(() => page.locator('[data-term]').count()).toBeLessThan(10);
+});
+
+test('what is changed before the scripts arrive still counts', async ({ page }) => {
+  let go = () => {}; const wait = new Promise<void>((r) => { go = r; });
+  await page.route('**/*.js', async (r) => { await wait; await r.continue(); });
+  await page.goto('/glossary', { waitUntil: 'commit' });
+  await page.getByRole('searchbox').fill('throttling'); await expect(page.locator('[data-term]')).toHaveCount(71); go();
+  await expect.poll(() => page.locator('[data-term]').count()).toBeLessThan(10); await expect(page.getByRole('searchbox')).toHaveValue('throttling');
 });
 
 test('progress can be saved to a file, erased and restored', async ({ page }) => {

@@ -26,8 +26,9 @@ export const PRESETS: Record<Quality, Preset> = {
 const LEVELS: Quality[] = ['low', 'medium', 'high', 'ultra'];
 
 /**
- * Level used by the automatic setting. It starts at High, or Medium on a touch screen, and only goes down when frames
- * are measured to be slow. The device is never identified: the only input is the time between frames on this page.
+ * Level used by the automatic setting. It starts at High, at Medium on a touch screen, or at Low when the browser says that
+ * the processor has to draw instead of a graphics card. After that it only goes down, when frames are measured to be slow.
+ * The device is never identified.
  */
 export const useAutoQuality = create<{ level: Quality; lower: () => void }>()((set) => ({
   level: 'high', lower: () => set((s) => ({ level: LEVELS[Math.max(0, LEVELS.indexOf(s.level) - 1)] })),
@@ -43,7 +44,11 @@ const poolAlpha = () => canvasTexture('pool', 256, 256, (c) => {
 let webgl: boolean | null = null;
 export function hasWebGL(): boolean {
   if (webgl === null) {
-    try { const c = document.createElement('canvas'); webgl = !!(c.getContext('webgl2') ?? c.getContext('webgl')); } catch { webgl = false; }
+    const open = (o?: WebGLContextAttributes) => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2', o) ?? c.getContext('webgl', o)); };
+    try {
+      webgl = open({ failIfMajorPerformanceCaveat: true });
+      if (!webgl && open()) { webgl = true; useAutoQuality.setState({ level: 'low' }); }
+    } catch { webgl = false; }
   }
   return webgl;
 }
@@ -115,12 +120,16 @@ function Pulse() {
  * only measures the drawing time when the frame before it had already asked for the next one.
  */
 function Adapt({ change, crawl }: { change: (dir: 1 | -1) => void; crawl: () => void }) {
-  const internal = useThree((s) => s.internal); const last = useRef(0); const sum = useRef(0); const n = useRef(0); const slow = useRef(0); const asked = useRef(false);
+  const internal = useThree((s) => s.internal); const last = useRef(0); const sum = useRef(0); const n = useRef(0); const slow = useRef(0); const lost = useRef(0); const asked = useRef(false);
   useFrame(() => {
     const now = performance.now(); const gap = now - last.current; last.current = now; const real = asked.current; asked.current = internal.frames > 1;
-    // A few long frames are shaders being prepared. Four in a row are a computer that cannot keep up, and waiting for 50 frames would take a minute.
-    if (gap > 250) { sum.current = n.current = 0; slow.current = real ? slow.current + 1 : 0; if (slow.current >= 4) { slow.current = 0; crawl(); } return; }
-    slow.current = 0; sum.current += gap; n.current += 1; if (n.current < 50) return;
+    // A few long frames are shaders being prepared. Four in a row, or two that took four seconds, are a computer that cannot keep up.
+    if (gap > 250) {
+      sum.current = n.current = 0; slow.current = real ? slow.current + 1 : 0; lost.current = real ? lost.current + gap : 0;
+      if (slow.current >= 4 || (slow.current >= 2 && lost.current > 4000)) { slow.current = lost.current = 0; crawl(); }
+      return;
+    }
+    slow.current = lost.current = 0; sum.current += gap; n.current += 1; if (n.current < 50) return;
     const mean = sum.current / n.current; sum.current = n.current = 0; if (mean > 24) change(-1); else if (mean < 17.5) change(1);
   });
   return null;

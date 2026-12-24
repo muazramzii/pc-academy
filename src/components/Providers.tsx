@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, type ReactNode } from 'react';
+import { replayEarlyInput } from '@/lib/earlyInput';
 import { useProgress } from '@/store/progress';
 import { useHydrated, useLang, useSettings } from '@/store/settings';
 
@@ -10,6 +11,7 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
     void useSettings.persist.rehydrate(); void useProgress.persist.rehydrate();
     useHydrated.setState({ ready: true });
+    replayEarlyInput();
   }, []);
   useEffect(() => {
     if (!ready) return;
