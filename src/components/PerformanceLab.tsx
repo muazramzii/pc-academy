@@ -21,7 +21,7 @@ export function PerformanceLab() {
   const [cfg, setCfg] = useState<LabConfig>(labDefault); const [other, setOther] = useState<LabConfig | null>(null); const [work, setWork] = useState<WorkloadId>('idle'); const [tab, setTab] = useState('monitor'); const [stopped, setStopped] = useState<'thermal' | 'psu' | null>(null);
   const build = useMemo(() => labBuild(cfg), [cfg]);
   // Parts are swapped with the computer off, then it starts again by itself.
-  useEffect(() => { if (!ready) return; useWorkshop.getState().start('free', build); useWorkshop.getState().set({ airflow: true }); setStopped(null); const t = setTimeout(() => useWorkshop.getState().power(), 500); return () => clearTimeout(t); }, [ready, build]);
+  useEffect(() => { if (!ready) return; useWorkshop.getState().start('free', build); useWorkshop.getState().set({ airflow: true }); setStopped(null); const t = setTimeout(() => useWorkshop.getState().power({ demo: true }), 500); return () => clearTimeout(t); }, [ready, build]);
   const on = s.running && isSettled(s) && s.report?.outcome === 'os';
   const th = useThermal(build, work, on, 5, (why) => { setStopped(why); s.shutDown(); });
   useEffect(() => { th.reset(); }, [build]); // eslint-disable-line react-hooks/exhaustive-deps

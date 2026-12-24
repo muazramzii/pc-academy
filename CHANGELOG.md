@@ -2,10 +2,45 @@
 
 This project follows [semantic versioning](https://semver.org).
 
-## Unreleased
+## 2.0.0 (2026-12-25)
 
-- The site is live at https://pcacademy.kisahkitadigital.com
-- `npm run build:static` builds the site as plain files for Cloudflare Workers or any static host
+The realistic hardware update. Progress and builds saved by version 1 are kept.
+
+### New
+
+- Repair shop: 17 customer jobs over four ranks, with diagnostic tools, a notebook, a report and a score
+- Airflow lab: direction, speed and power of every fan, side panel, dust and cables, with before and after
+- System installation: a simulated Windows-style or Linux-style setup with partitions, drivers and backup
+- PC budget builder: a parts list for a purpose and a budget in ringgit, with trade-offs and next upgrades
+- Learning paths for beginner, intermediate and advanced learners, each with a printable certificate
+- Component mastery, five more achievements and a score for lesson questions
+- Two courses and ten lessons, four workloads, a dual-tower cooler
+- Live site at https://pcacademy.kisahkitadigital.com
+
+### Better
+
+- All component models rebuilt with connectors, retention, orientation marks and distinct materials, in three workbench rooms
+- Homepage takes a computer apart in eight stops, with a memory puzzle and an airflow preview that use the real engine
+- Thermal paste by hand, screws turned one at a time in the right order, cable channels, a fan hub
+- Boot order can now decide whether a computer starts, and 16 power states are named and logged
+- Airflow depends on the position, direction and speed of each fan
+- Compatibility checks for memory capacity, card thickness and memory under the cooler, and a "not verified" result when a limit is unknown
+- Camera presets, labels, outlines, sensitivity, and movement you can interrupt
+- Sounds for every kind of action, all synthesised, with separate volumes
+- Phone layout with a folding panel, landscape support and two-finger camera
+- Automatic graphics quality, recovery from a lost graphics context, and still scenes that no longer redraw
+
+### Safer
+
+- Stored data has versions, migration, a backup and recovery from damage
+- Content security policy with script fingerprints on every page, HSTS and stricter permissions
+- Imported progress files are limited in size and checked field by field
+
+### Fixed
+
+- Header too wide on tablets, progress table too wide on phones, a small button on phones
+- Layout shift on the explorer page
+- See-through view that skipped most outer layers
 
 ## 1.0.0 (2026-12-24)
 

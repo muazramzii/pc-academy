@@ -60,7 +60,8 @@ interface WorkshopState {
   redo: () => void;
   reset: () => void;
   load: (b: BuildConfiguration) => void;
-  power: (opts?: { allowNoCooler?: boolean; bootOnce?: BootDevice }) => BootReport | null;
+  /** `demo` is for labs that start a finished computer by themselves. It does not count as the learner's own start. */
+  power: (opts?: { allowNoCooler?: boolean; bootOnce?: BootDevice; demo?: boolean }) => BootReport | null;
   shutDown: () => void;
   isolatePower: () => void;
   set: (p: Partial<Pick<WorkshopState, 'xray' | 'exploded' | 'isolate' | 'airflow' | 'biosOpen' | 'osOpen'>>) => void;
@@ -174,7 +175,7 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
           if (report.outcome === 'os') {
             play('complete');
             set((x) => ({ goodBoots: x.goodBoots + 1 }));
-            useProgress.getState().update((p) => ({ boots: p.boots + 1, xp: p.xp + (p.boots === 0 ? 100 : 0) }));
+            if (!opts?.demo) useProgress.getState().update((p) => ({ boots: p.boots + 1, xp: p.xp + (p.boots === 0 ? 100 : 0) }));
           } else set({ goodBoots: 0 });
         }
       }, e.at * speed));

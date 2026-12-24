@@ -27,7 +27,7 @@ export function AirflowLab() {
   // The first build starts the computer. Later changes reach the running computer, as a fan controller would.
   useEffect(() => {
     if (!ready) return;
-    if (!live.current) { live.current = true; const w = useWorkshop.getState(); w.start('free', build); w.set({ airflow: true }); const id = setTimeout(() => useWorkshop.getState().power(), 500); return () => clearTimeout(id); }
+    if (!live.current) { live.current = true; const w = useWorkshop.getState(); w.start('free', build); w.set({ airflow: true }); const id = setTimeout(() => useWorkshop.getState().power({ demo: true }), 500); return () => clearTimeout(id); }
     useWorkshop.setState({ build });
   }, [ready, build]);
   useEffect(() => () => { live.current = false; }, []);
