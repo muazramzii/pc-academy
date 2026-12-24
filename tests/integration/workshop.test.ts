@@ -29,6 +29,8 @@ describe('workshop', () => {
     expect(w().running).toBe(true);
     expect(useProgress.getState().boots).toBe(1);
     expect(useProgress.getState().achievements).toContain('first-boot');
+    useWorkshop.getState().shutDown(); useWorkshop.getState().power({ demo: true }); vi.runAllTimers();
+    expect(useProgress.getState().boots, 'a lab that starts by itself does not count').toBe(1);
   });
 
   it('accepts the same steps in guided mode', () => {

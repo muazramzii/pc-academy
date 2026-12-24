@@ -1,8 +1,8 @@
 import { findPart } from '@/data/hardware';
-import { DIMMS, FAN_SLOTS, STORAGE_SLOTS, effectivePaste, isOn, part } from './build';
+import { DIMMS, FAN_SLOTS, STORAGE_SLOTS, effectivePaste, fanRuns, isOn, part } from './build';
 import { estimatePeakWatts, partsFromBuild } from './compat';
 import type {
-  BootReport, BootState, BuildConfiguration, DebugLed, DetectedHardware, DiagnosticFault, FaultId, FaultSeverity, L, Outcome,
+  BootDevice, BootReport, BootState, BuildConfiguration, DebugLed, DetectedHardware, DiagnosticFault, FaultId, FaultSeverity, L, Outcome,
   SimulationEvent, SlotId, StorageSlot,
 } from './types';
 
@@ -11,6 +11,8 @@ export interface BootOptions {
   attempt?: number;
   /** Run the controlled thermal lesson instead of refusing to start without a cooler. */
   allowNoCooler?: boolean;
+  /** Start from this device now, without changing the saved boot order. */
+  bootOnce?: BootDevice;
 }
 
 const t = (en: string, ms: string): L => ({ en, ms });
@@ -62,6 +64,23 @@ export function storageOf(b: BuildConfiguration, attempt = 2) {
   return seen;
 }
 
+/** Devices in the order the firmware tries them, with what it finds on each. */
+export interface BootCandidate { device: BootDevice; kind: 'os' | 'installer' | 'empty' }
+export function bootDevices(b: BuildConfiguration, seen = storageOf(b)): BootCandidate[] {
+  const all: BootDevice[] = [...b.bios.bootOrder, ...([...STORAGE_SLOTS, 'usb'] as BootDevice[]).filter((d) => !b.bios.bootOrder.includes(d))];
+  return all.flatMap((device): BootCandidate[] => {
+    if (device === 'usb') return b.usb === 'none' ? [] : [{ device, kind: b.usb === 'installer' ? ('installer' as const) : ('empty' as const) }];
+    const d = seen.find((s) => s.slot === device);
+    return d ? [{ device, kind: d.os ? ('os' as const) : ('empty' as const) }] : [];
+  });
+}
+/** The device that starts, or null when nothing the firmware may try can start. */
+export function pickBoot(b: BuildConfiguration, seen = storageOf(b), once?: BootDevice) {
+  const all = bootDevices(b, seen); const list = once ? all.filter((d) => d.device === once) : all;
+  const first = b.bios.bootFallback ? list.find((d) => d.kind !== 'empty') : list[0];
+  return first && first.kind !== 'empty' ? first : null;
+}
+
 /** Every problem in the build, whether or not it stops the boot. Most serious first. */
 export function diagnose(b: BuildConfiguration): DiagnosticFault[] {
   const out: DiagnosticFault[] = [];
@@ -85,6 +104,7 @@ export function diagnose(b: BuildConfiguration): DiagnosticFault[] {
   }
   if (!mb) { add('no-motherboard', 'blocking', { slot: 'motherboard' }); return out; }
   if (!b.boardInCase) add('no-case', 'blocking', { slot: 'motherboard' });
+  if (b.boardInCase && !b.slots.motherboard!.secured) add('board-loose', 'minor', { slot: 'motherboard' });
   if (cable('atx24') !== 'on') add('atx24', 'blocking', { cable: 'atx24' });
   if (cable('fpPower') === 'wrong') add('fp-power-wrong', 'blocking', { cable: 'fpPower' });
   else if (cable('fpPower') !== 'on') add('fp-power', 'blocking', { cable: 'fpPower' });
@@ -102,9 +122,11 @@ export function diagnose(b: BuildConfiguration): DiagnosticFault[] {
     if (!cooler) add('no-cooler', 'safety', { slot: 'cooler' });
     else {
       if (!b.slots.cooler!.secured) add('cooler-loose', 'degraded', { slot: 'cooler' });
+      else if (b.unevenPressure) add('cooler-uneven', 'degraded', { slot: 'cooler' });
       if (b.coolerFilm) add('cooler-film', 'degraded', { slot: 'cooler' });
       const paste = effectivePaste(b);
       if (paste === 'none') add('no-paste', 'degraded', { slot: 'cooler' });
+      else if (paste === 'uneven') add('paste-uneven', 'minor', { slot: 'cooler' });
       else if (paste !== 'good') add('paste-amount', 'minor', { slot: 'cooler' });
       if (cable('cpuFan') !== 'on') add('cpu-fan', 'degraded', { cable: 'cpuFan' });
       if (cooler.type === 'aio' && cable('pump') !== 'on') add('pump', 'degraded', { cable: 'pump' });
@@ -156,15 +178,17 @@ export function diagnose(b: BuildConfiguration): DiagnosticFault[] {
     }
   }
   if (b.hidden.includes('storage-intermittent')) add('storage-intermittent', 'blocking', { cable: 'sataData1', slot: 'bay1' });
-  if (seen.length && !seen.some((x) => x.os)) add('no-os', 'blocking', { slot: seen[0].slot });
+  if (seen.length && !seen.some((x) => x.os) && pickBoot(b, seen)?.kind !== 'installer') add('no-os', 'blocking', { slot: seen[0].slot });
+  if (seen.some((x) => x.os) && !pickBoot(b, seen)) add('boot-order', 'blocking');
 
   if (psu && estimatePeakWatts(partsFromBuild(b)) > psu.watts) add('psu-weak', 'degraded', { slot: 'psu' });
 
   const fans = FAN_SLOTS.filter((s) => b.slots[s]);
-  const spinning = fans.filter((s) => isOn(b, s));
+  const spinning = fans.filter((s) => fanRuns(b, s));
+  if (b.fanHub && cable('hubPower') !== 'on' && fans.length) add('fan-hub', 'degraded', { cable: 'hubPower' });
   const exhaust = spinning.some((s) => b.fanDirection[s] === 'exhaust') || cooler?.type === 'aio';
   const intake = spinning.some((s) => b.fanDirection[s] === 'intake');
-  if (!(intake && exhaust)) add('airflow', 'minor', { slot: 'fanFront1' });
+  if (!(intake && exhaust) && !(b.fanHub && cable('hubPower') !== 'on')) add('airflow', 'minor', { slot: 'fanFront1' });
   if (b.hidden.includes('dust')) add('dust', 'degraded', { slot: 'fanFront1' });
   if (!b.cmosBattery) add('cmos', 'minor', { slot: 'motherboard' });
   if (b.boardInCase) {
@@ -310,28 +334,39 @@ export function evaluateBoot(b: BuildConfiguration, opts: BootOptions = {}): Boo
     : t('All self-tests pass.', 'Semua ujian kendiri lulus.'), 400);
   step('BIOS_AVAILABLE', true, t('You can enter the firmware setup from here.', 'Anda boleh memasuki tetapan perisian tegar dari sini.'), 700);
 
-  const order = [...b.bios.bootOrder, ...STORAGE_SLOTS.filter((s) => !b.bios.bootOrder.includes(s))];
-  const boot = order.map((s) => detected.storage.find((d) => d.slot === s)).find((d) => d?.os);
-  if (!boot) {
+  const keys = !!b.slots.keyboard && isOn(b, 'keyboard');
+  const chosen = pickBoot(b, detected.storage, opts.bootOnce);
+  if (!chosen) {
     led = 'BOOT';
-    step('BOOT_SEARCH', false, detected.storage.length
-      ? t('Drives are present, but none holds an operating system.', 'Pemacu ada, tetapi tiada yang mempunyai sistem pengendalian.')
-      : t('No bootable device found.', 'Tiada peranti boleh but ditemui.'), 0, { led: profile!.debug === 'none' ? null : 'BOOT' });
-    const by = (['no-storage', 'sata-data', 'sata-power', 'sata-disabled', 'm2-protocol', 'm2-unseated', 'storage-intermittent', 'no-os'] as FaultId[]).find(has) ?? 'no-os';
-    return report(picture ? 'no-boot-device' : 'no-display', 'BOOT_SEARCH', picture ? by : pictureFault(), { picture, biosAccessible: picture });
+    const order = has('boot-order'); const list = bootDevices(b, detected.storage);
+    step('BOOT_SEARCH', false, opts.bootOnce
+      ? t('The device you chose for this start holds nothing that can start.', 'Peranti yang anda pilih untuk permulaan ini tiada apa yang boleh dimulakan.')
+      : order
+      ? t(`${list[0].device === 'usb' ? 'The USB stick' : 'The first drive'} is first in the boot order, but nothing on it can start.`, `${list[0].device === 'usb' ? 'Pemacu USB' : 'Pemacu pertama'} berada paling atas dalam susunan but, tetapi tiada apa padanya boleh dimulakan.`)
+      : detected.storage.length
+        ? t('Drives are present, but none holds an operating system.', 'Pemacu ada, tetapi tiada yang mempunyai sistem pengendalian.')
+        : t('No bootable device found.', 'Tiada peranti boleh but ditemui.'), 0, { led: profile!.debug === 'none' ? null : 'BOOT' });
+    const by = (['boot-order', 'no-storage', 'sata-data', 'sata-power', 'sata-disabled', 'm2-protocol', 'm2-unseated', 'storage-intermittent', 'no-os'] as FaultId[]).find(has) ?? 'no-os';
+    return report(picture ? 'no-boot-device' : 'no-display', 'BOOT_SEARCH', picture ? by : pictureFault(), { picture, biosAccessible: picture && keys });
   }
+  if (chosen.kind === 'installer') {
+    step('BOOT_SEARCH', true, t('Starting from the USB installer.', 'Bermula dari pemasang USB.'), 500);
+    step('OS_LOADING', true, picture ? t('The setup program is open and waits for you.', 'Program pemasangan dibuka dan menunggu anda.') : t('The setup program is running, but no picture reaches the monitor.', 'Program pemasangan berjalan, tetapi tiada gambar sampai ke monitor.'), 0);
+    return report(picture ? 'installer' : 'no-display', 'OS_LOADING', pictureFault(), { picture, biosAccessible: picture && keys, bootedFrom: 'usb' });
+  }
+  const boot = detected.storage.find((d) => d.slot === chosen.device)!;
   step('BOOT_SEARCH', true, t(`Starting from ${findPart(boot.id, 'storage')!.name}.`, `Bermula dari ${findPart(boot.id, 'storage')!.name}.`), 500);
   step('OS_LOADING', true, t('The operating system is loading.', 'Sistem pengendalian sedang dimuatkan.'), 1200);
   if (cooler.type === 'aio' && has('pump')) {
     step('THERMAL_PROTECTION', false, t('Coolant is not moving. The CPU overheats and the system shuts down.', 'Cecair penyejuk tidak bergerak. CPU terlalu panas dan sistem terpadam.'), 0);
     fans = 'off';
-    return report('thermal-shutdown', 'THERMAL_PROTECTION', 'pump', { picture, biosAccessible: picture });
+    return report('thermal-shutdown', 'THERMAL_PROTECTION', 'pump', { picture, biosAccessible: picture && keys });
   }
   if (!vgaWarn) led = null;
   step('OPERATIONAL', true, picture
     ? t('The desktop appears.', 'Desktop muncul.')
     : t('The system is running, but no picture reaches the monitor.', 'Sistem sedang berjalan, tetapi tiada gambar sampai ke monitor.'), 0);
-  return report(picture ? 'os' : 'no-display', 'OPERATIONAL', pictureFault(), { picture, biosAccessible: picture });
+  return report(picture ? 'os' : 'no-display', 'OPERATIONAL', pictureFault(), { picture, biosAccessible: picture && keys, bootedFrom: chosen.device });
 }
 
 export const slotOfFault = (f: DiagnosticFault): SlotId | undefined => f.slot;

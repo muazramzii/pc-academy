@@ -5,15 +5,15 @@ import { kinds, kindOf } from '@/data/explorer';
 import { faults } from '@/data/faults';
 import { glossary } from '@/data/glossary';
 import { getPart } from '@/data/hardware';
-import { courses, getLesson, lessons } from '@/data/lessons';
+import { courses, getLesson, lessons, OBJECTIVES, paths } from '@/data/lessons';
 import { getMission, missions, startMission } from '@/data/missions';
 import { stages } from '@/data/stages';
 import { diagnose } from '@/sim/boot';
 import { checkCompatibility, worstStatus } from '@/sim/compat';
 
 describe('lessons', () => {
-  it('has eight courses and unique lesson ids', () => {
-    expect(courses).toHaveLength(8);
+  it('has ten courses and unique lesson ids', () => {
+    expect(courses).toHaveLength(10);
     expect(new Set(lessons.map((q) => q.id)).size).toBe(lessons.length);
   });
   it.each(lessons.map((q) => [q.id, q] as const))('%s is complete in both languages', (_, q) => {
@@ -26,11 +26,16 @@ describe('lessons', () => {
   });
   it.each(lessons.map((q) => [q.id, q.href] as const))('%s links to an exercise that exists', (_, href) => {
     const url = new URL(href, 'http://x'); const [, page, id] = url.pathname.split('/');
-    expect(['demo', 'build', 'workshop', 'compatibility', 'troubleshoot', 'bios', 'performance', 'explorer', 'glossary']).toContain(page);
+    expect(['demo', 'build', 'workshop', 'compatibility', 'troubleshoot', 'bios', 'performance', 'explorer', 'glossary', 'challenges', 'os-install', 'budget']).toContain(page);
     if (page === 'troubleshoot') expect(getMission(id)).toBeDefined();
     const part = url.searchParams.get('part'); if (part) expect(kinds.some((k) => k.id === part) || kindOf(part)).toBeTruthy();
     const fault = url.searchParams.get('fault'); if (fault) expect(EXPERIMENTS.flatMap((g) => g.ids)).toContain(fault);
     const example = url.searchParams.get('example'); if (example) expect(Number(example)).toBeLessThan(6);
+  });
+  it('every lesson has an objective and every path leads to real lessons', () => {
+    expect(lessons.filter((q) => !OBJECTIVES[q.id]).map((q) => q.id)).toEqual([]);
+    expect(Object.keys(OBJECTIVES)).toHaveLength(lessons.length);
+    for (const p of paths) for (const t of p.topics) expect(getLesson(t.lesson), t.lesson).toBeDefined();
   });
   it('every lesson named by faults, parts, stages and terms exists', () => {
     const named = [...Object.values(faults).map((f) => f.lesson), ...kinds.map((k) => k.lesson), ...glossary.map((t) => t.lesson), ...stages.map((s) => (s as { lesson?: string }).lesson)].filter((q): q is string => !!q);
@@ -64,3 +69,11 @@ describe('challenges', () => {
 });
 
 it('offers 25 missions', () => expect(missions).toHaveLength(25));
+
+describe('explorer links', () => {
+  it('connects every main part to repair cases and to a start without it', async () => {
+    const { relatedCases, WITHOUT } = await import('@/data/related'); const { EXPERIMENTS } = await import('@/data/bootStates');
+    for (const c of ['cpu', 'motherboard', 'ram', 'gpu', 'storage', 'psu', 'cooler', 'case', 'fan'] as const) expect(relatedCases(c).length, c).toBeGreaterThan(0);
+    for (const f of Object.values(WITHOUT)) expect(EXPERIMENTS.some((g) => g.ids.includes(f)), f).toBe(true);
+  });
+});

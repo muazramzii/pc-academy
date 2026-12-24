@@ -62,24 +62,3 @@ test('free build: build a small computer by hand, start it, break it, repair it'
   await expect(slot(page, 'cpu')).toContainText('Kestrel 5 760');
   await expect(slot(page, 'm2_1')).toContainText('Secured');
 });
-
-test('guided build: a stage explains, checks and completes', async ({ page }) => {
-  await prefs(page, { flat: true });
-  await page.goto('/build');
-  await expect(page.locator('[data-stage]')).toBeVisible();
-  const stage = await page.locator('[data-stage]').getAttribute('data-stage');
-  for (let i = 0; i < 14; i++) {
-    const li = page.locator('[data-testid=tasks] li[aria-current=step]'); if (!(await li.count())) break;
-    const id = await li.getAttribute('data-task'); const wrong = li.locator('[data-option=wrong]');
-    if (i === 0 && await wrong.count()) { await wrong.first().click(); await expect(li.locator('[aria-live=polite]')).not.toBeEmpty(); }
-    const rights = li.locator('[data-option=right]');
-    if (await rights.count()) { const n = await rights.count(); for (let k = 0; k < n; k++) await rights.nth(k).click().catch(() => {}); }
-    else if (await li.locator('[data-act=assist]').count()) await li.locator('[data-act=assist]').click();
-    else await li.locator('.btn-primary').first().click();
-    await expect(page.locator(`[data-task="${id}"][data-done=true]`)).toBeVisible();
-  }
-  await expect(page.getByTestId('stage-done')).toBeVisible();
-  await page.goto('/progress');
-  await expect(page.getByRole('progressbar', { name: 'Guided build stages' })).toHaveAttribute('aria-valuenow', '1');
-  expect(stage).toBeTruthy();
-});

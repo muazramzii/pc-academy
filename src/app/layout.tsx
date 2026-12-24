@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: { default: 'PC Academy: build, learn and diagnose computers in 3D', template: '%s | PC Academy' },
   description: 'A free 3D simulator that teaches how computers work, how to assemble one, and how to find faults. No account needed.',
 };
-export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme: dark)', color: '#08090c' }, { media: '(prefers-color-scheme: light)', color: '#f4f5f7' }] };
+export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme: dark)', color: '#0b0f14' }, { media: '(prefers-color-scheme: light)', color: '#f3f6fa' }] };
 
 /* Applies the saved theme before first paint, so light-theme users never see a dark flash. */
 const early = `try{var s=JSON.parse(localStorage.getItem('pc-academy-settings')||'{}').state||{},h=document.documentElement;h.dataset.theme=s.theme==='light'?'light':'dark';if(s.lang==='ms')h.lang='ms';if(s.highContrast)h.dataset.contrast='high';if(s.motion)h.dataset.motion=s.motion;if(s.textScale)h.style.setProperty('--text-scale',s.textScale)}catch(e){}`;

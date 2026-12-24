@@ -23,6 +23,8 @@ export interface Task {
   /** Label for one button that performs `solve`, for steps with several small actions. */
   button?: L;
   power?: boolean;
+  /** Hands-on control shown for the task. */
+  tool?: 'paste' | 'screws' | 'cables' | 'inspect';
   /** Stays done once it has been done, because the state it reads does not last. */
   sticky?: boolean;
 }

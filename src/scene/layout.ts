@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { findPart, getPart } from '@/data/hardware';
+import { channelOf } from '@/sim/assembly';
 import type { BuildConfiguration, CableId, Case, Motherboard, SlotId } from '@/sim/types';
+import { VIEWS, type ViewId } from './views';
 
 /*
  * One scene unit is 100 mm. Board space: origin at the board centre, x right, y up, z out of the PCB.
@@ -170,6 +172,13 @@ export const posOf = (m: THREE.Matrix4) => new THREE.Vector3().setFromMatrixPosi
 
 export interface CableEnd { pos: THREE.Vector3; normal: THREE.Vector3 }
 
+/** The fan hub sits on the cable side of the tray. */
+export function hubPose(b: BuildConfiguration): THREE.Vector3 | null {
+  const box = findPart(b.slots.case?.id, 'case'); if (!box || !b.fanHub) return null;
+  const c = caseLayout(box); return new THREE.Vector3(c.l / 2 - 1.55, c.h * 0.56, c.trayZ - 0.1);
+}
+const HUB_PORT: Partial<Record<CableId, number>> = { fanFront1: 0.24, fanFront2: 0.12, fanRear: 0, fanTop: -0.12, hubPower: -0.28 };
+
 /** Where a cable plugs in at its destination. */
 export function cableTarget(b: BuildConfiguration, id: CableId): CableEnd | null {
   const mb = findPart(b.slots.motherboard?.id, 'motherboard');
@@ -179,6 +188,8 @@ export function cableTarget(b: BuildConfiguration, id: CableId): CableEnd | null
   const Z = v(0, 0, 1);
   if (id === 'ac') return box ? { pos: v(-caseLayout(box).l / 2 - 0.02, 0.4, 0.4), normal: v(-1, 0, 0) } : null;
   if (id === 'monitorPower') return { pos: v(DESK.monitor[0], 1.2, DESK.monitor[2] - 0.4), normal: v(0, 0, -1) };
+  const hub = hubPose(b); const port = HUB_PORT[id];
+  if (hub && port !== undefined) return { pos: v(hub.x + port, hub.y - 0.1, hub.z - 0.05), normal: v(0, -1, 0) };
   if (id === 'gpuPower') {
     const g = findPart(b.slots.pcie1?.id, 'gpu');
     if (!g || !mb) return null;
@@ -237,7 +248,7 @@ export function cableSource(b: BuildConfiguration, id: CableId): THREE.Vector3 |
   if (!b.slots.psu) return null;
   const s = slotPose(b, 'psu');
   const p = posOf(s.matrix);
-  const row: Partial<Record<CableId, V2>> = { atx24: [0.22, -0.4], eps1: [0.22, 0], eps2: [0.22, 0.2], gpuPower: [0.02, 0.35], sataPower1: [-0.2, -0.3], sataPower2: [-0.2, 0.1] };
+  const row: Partial<Record<CableId, V2>> = { atx24: [0.22, -0.4], eps1: [0.22, 0], eps2: [0.22, 0.2], gpuPower: [0.02, 0.35], sataPower1: [-0.2, -0.3], sataPower2: [-0.2, 0.1], hubPower: [0.1, -0.5] };
   const r = row[id] ?? [0, 0];
   return v(p.x + s.size[0] / 2, p.y + r[0], r[1]);
 }
@@ -261,6 +272,11 @@ export function cablePath(b: BuildConfiguration, id: CableId, attached: boolean,
   // Loose ends hang from the cable opening beside their connector.
   const routed = b.routed.includes(id) || (!attached && !!b.slots.motherboard && b.boardInCase);
   const back = c.trayZ - 0.09;
+  if (b.fanHub && HUB_PORT[id] !== undefined) {
+    const low = v(tip.x, tip.y - 0.35, back);
+    if (id === 'hubPower') return [from, v(from.x + 0.2, from.y, back), v(from.x + 0.3, c.shroud + 0.1, back), low, tip];
+    return b.routed.includes(id) ? [from, v(from.x - 0.25, from.y, back), low, tip] : [from, from.clone().lerp(tip, 0.4).setZ(c.boardZ + 0.75), v(tip.x + 0.4, c.boardCorner[1] - 1, c.boardZ + 0.4), v(c.l / 2 - 1, tip.y, back), low, tip];
+  }
   const front = c.boardZ + 1.25;
   if (id === 'sataPower2' || id === 'sataData2') return id === 'sataPower2' ? [from, from.clone().lerp(tip, 0.5).add(v(0, 0.1, 0)), out, tip] : [from, v(from.x - 0.2, 0.5, back), v(tip.x + 0.3, tip.y - 0.3, routed ? back : c.boardZ + 0.4), out, tip];
   const isFan = id.startsWith('fan');
@@ -268,9 +284,10 @@ export function cablePath(b: BuildConfiguration, id: CableId, attached: boolean,
   if (routed) {
     const mb = boardLayout(findPart(b.slots.motherboard!.id, 'motherboard')!);
     const right = c.boardCorner[0] + mb.w + 0.16;
-    const nearTop = id === 'eps1' || id === 'eps2';
-    const gx = nearTop ? tip.x : right;
-    const gy = nearTop ? c.boardCorner[1] + 0.14 : id === 'gpuPower' ? tip.y - 0.35 : tip.y;
+    const via = channelOf(b, id); const bottom = c.boardCorner[1] - mb.h - 0.1;
+    const gx = via === 'side' ? right : Math.min(right - 0.1, Math.max(c.boardCorner[0] + 0.15, tip.x));
+    const gy = via === 'top' ? c.boardCorner[1] + 0.14 : via === 'low' && !id.startsWith('sata') ? bottom : id === 'gpuPower' ? tip.y - 0.35 : Math.min(c.boardCorner[1] - 0.2, Math.max(bottom + 0.3, tip.y));
+    if (via === 'low' && id.startsWith('sata')) { const hole = [v(right, tip.y, back), v(right, tip.y, c.trayZ + 0.12)]; return [from, v(from.x + 0.1, from.y - 0.2, back), ...hole, out, tip]; }
     const start = isPanel || isFan ? [from, v(from.x - 0.3, from.y - 0.1, back)] : [from, v(from.x + 0.22, from.y, back + 0.2), v(from.x + 0.3, c.shroud, back)];
     const hole = [v(gx, gy, back), v(gx, gy, c.trayZ + 0.12)];
     return [...start, ...hole, out, tip];
@@ -281,6 +298,8 @@ export function cablePath(b: BuildConfiguration, id: CableId, attached: boolean,
 }
 
 export interface View { pos: V3; target: V3; /** Used instead when the view is taller than it is wide. */ narrow?: { pos: V3; target: V3 } }
+/** The bench before the first part: the mat and the tools on it, not the wall behind. */
+export const EMPTY_BENCH: View = { pos: [-0.8, 8.4, 13], target: [-1.3, 0.7, 0], narrow: { pos: [-1.6, 8.6, 12.4], target: [-1.8, 0.6, 0] } };
 export const HOME: View = { pos: [3.1, 4.7, 14.6], target: [1.5, 2.1, 0], narrow: { pos: [1.9, 4.4, 13.2], target: [0.2, 2.2, 0] } };
 
 /** Camera view for a slot or cable. */
@@ -305,3 +324,28 @@ export function focusView(b: BuildConfiguration, f: { slot?: SlotId; cable?: Cab
   const p = t.clone().addScaledVector(pose.normal, big).add(flat ? new THREE.Vector3(0.3, 0, big * 0.6) : new THREE.Vector3(big * 0.28, big * 0.24, 0));
   return { pos: p.toArray() as V3, target: t.toArray() as V3 };
 }
+
+export function cameraView(b: BuildConfiguration, id: ViewId): View {
+  const h = findPart(b.slots.case?.id, 'case'); const y = (h ? caseLayout(h).h : 4.9) * 0.48; const t: V3 = [0, y, 0];
+  switch (id) {
+    case 'left': return { pos: [0, y + 0.5, 13], target: t };
+    case 'front': return { pos: [7.4, y + 1.1, 6.6], target: [0.6, y, 0.2] };
+    case 'rear': return { pos: [-9.8, y + 0.9, 5], target: [-0.9, y, 0] };
+    case 'right': return { pos: [-0.8, y + 0.7, -12.5], target: t };
+    case 'top': return { pos: [0, y + 12, 3.6], target: t };
+    case 'iso': return { pos: [6.6, y + 5.2, 11], target: [0.3, y, 0] };
+    default: {
+      const v = VIEWS.find((q) => q.id === id)!;
+      return focusView(b, v.cable ? { cable: v.cable } : { slot: v.slot });
+    }
+  }
+}
+
+/** Moves an outline box so that it surrounds the part and not its mounting point. */
+export const ghostOffset = (slot: SlotId, s: V3): V3 => {
+  if (slot === 'pcie1') return [s[0] / 2, -0.14, s[2] / 2];
+  if (slot === 'case' || slot === 'monitor' || slot === 'keyboard' || slot === 'mouse') return [0, s[1] / 2, 0];
+  if (slot === 'psu' || slot.startsWith('fan') || slot.startsWith('bay')) return [0, 0, 0];
+  if (slot === 'motherboard') return [0, 0, 0.05];
+  return [0, 0, s[2] / 2];
+};

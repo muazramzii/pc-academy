@@ -39,7 +39,7 @@ function Cable({ b, id, onPick }: { b: BuildConfiguration; id: CableId; onPick: 
     const list = Array.from({ length: st.n }, (_, i) => {
       const off = (i - (st.n - 1) / 2) * st.gap;
       const curve = new THREE.CatmullRomCurve3(pts.map((p, j) => p.clone().addScaledVector(wide, off * (j === pts.length - 1 ? 1.25 : 1)).add(new THREE.Vector3(0, 0, Math.sin(i * 2.4 + j) * 0.006))), false, 'centripetal');
-      return new THREE.TubeGeometry(curve, 48, st.r, 7);
+      return new THREE.TubeGeometry(curve, 40, st.r, 6);
     });
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), end.normal);
     return { tubes: list, plug: { pos: pts.at(-1)!, q } };

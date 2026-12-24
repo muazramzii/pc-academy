@@ -24,7 +24,7 @@ export function repairSteps(id: FaultId, b: BuildConfiguration): Action[] {
     case 'ram-slots': return [{ type: 'remove', slot: 'dimm1' }, { type: 'install', slot: 'dimm4', id: 'ddr5-16-5600' }, { type: 'secure', slot: 'dimm4' }];
     case 'm2-protocol': return swap('m2_1', 'nvme-1tb', [{ type: 'installOs', slot: 'm2_1' }]);
     case 'cooler-loose': return [{ type: 'secure', slot: 'cooler' }];
-    case 'cooler-film': case 'no-paste': return [{ type: 'remove', slot: 'cooler' }, ...(b.coolerFilm ? [{ type: 'film' } as Action] : []), { type: 'paste', amount: 'none' }, { type: 'paste', amount: 'good' }, { type: 'install', slot: 'cooler', id: b.slots.cooler!.id }, { type: 'secure', slot: 'cooler' }, ...connect('cpuFan', ...(b.slots.cooler!.id.includes('aio') ? ['pump'] : []))];
+    case 'cooler-film': case 'no-paste': case 'paste-uneven': return [{ type: 'remove', slot: 'cooler' }, ...(b.coolerFilm ? [{ type: 'film' } as Action] : []), { type: 'paste', amount: 'none' }, { type: 'paste', amount: 'good' }, { type: 'install', slot: 'cooler', id: b.slots.cooler!.id }, { type: 'secure', slot: 'cooler' }, ...connect('cpuFan', ...(b.slots.cooler!.id.includes('aio') ? ['pump'] : []))];
     case 'cpu-firmware': return [{ type: 'psuSwitch', on: true }, { type: 'firmware' }, { type: 'psuSwitch', on: false }];
     case 'psu-weak': return swap('psu', 'volt-850', connect('atx24', 'eps1', 'eps2', 'gpuPower', 'ac'));
     case 'dust': return [{ type: 'clean' }];
@@ -35,6 +35,13 @@ export function repairSteps(id: FaultId, b: BuildConfiguration): Action[] {
     case 'short-risk': return [{ type: 'remove', slot: 'pcie1' }, { type: 'unmount' }, { type: 'standoffs', value: 'correct' }, { type: 'mount' }, { type: 'secure', slot: 'motherboard' }, { type: 'install', slot: 'pcie1', id: 'vantage-g5' }, { type: 'secure', slot: 'pcie1' },
       ...Object.keys(b.cables).filter((c) => b.cables[c as 'ac'] === 'on').map((cable) => ({ type: 'connect', cable, ...(cable === 'display' ? { to: 'gpu' } : {}) }) as Action)];
     case 'storage-intermittent': return [{ type: 'replaceCable', cable: 'sataData1' }];
+    case 'no-ram': return (['dimm2', 'dimm4'] as const).flatMap((slot): Action[] => [{ type: 'install', slot, id: 'ddr5-16-5600' }, { type: 'secure', slot }]);
+    case 'ram-generation': return (['dimm2', 'dimm4'] as const).flatMap((slot): Action[] => [{ type: 'remove', slot }, { type: 'install', slot, id: 'ddr5-16-5600' }, { type: 'secure', slot }]);
+    case 'monitor-power': return connect('monitorPower');
+    case 'cooler-uneven': return [{ type: 'unsecure', slot: 'cooler' }, { type: 'secure', slot: 'cooler' }];
+    case 'fan-hub': return connect('hubPower');
+    case 'boot-order': return [{ type: 'usb', value: 'none' }, { type: 'bios', patch: { bootOrder: ['m2_1', 'm2_2', 'bay1', 'bay2', 'usb'] } }];
+    case 'sata-disabled': return [{ type: 'bios', patch: { sataEnabled: true } }];
     default: throw new Error(`No repair steps for ${id}`);
   }
 }

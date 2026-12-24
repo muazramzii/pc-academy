@@ -1,10 +1,11 @@
 'use client';
+import Image from 'next/image';
 import { useState } from 'react';
 import { byCategory } from '@/data/hardware';
 import { candidateSlots, availableCables } from '@/sim/assembly';
 import { getConnector } from '@/sim/connectors';
 import type { Category, HardwareComponent, L } from '@/sim/types';
-import { useLang } from '@/store/settings';
+import { useLang, useSettings } from '@/store/settings';
 import { useWorkshop } from '@/store/workshop';
 import { Mark } from '../ui';
 
@@ -12,6 +13,12 @@ export const CATEGORY_LABEL: Record<Category | 'cables', L> = {
   case: { en: 'Case', ms: 'Casis' }, motherboard: { en: 'Motherboard', ms: 'Papan induk' }, cpu: { en: 'CPU', ms: 'CPU' }, cooler: { en: 'Cooling', ms: 'Penyejukan' }, ram: { en: 'Memory', ms: 'Memori' },
   storage: { en: 'Storage', ms: 'Storan' }, psu: { en: 'Power supply', ms: 'Bekalan kuasa' }, gpu: { en: 'Graphics', ms: 'Grafik' }, fan: { en: 'Case fans', ms: 'Kipas casis' }, cables: { en: 'Cables', ms: 'Kabel' }, peripheral: { en: 'Peripherals', ms: 'Peranti' },
 };
+
+/** A small picture drawn from the 3D model. The name beside it says the same, so it has no text of its own. */
+export function PartThumb({ id, className = '' }: { id: string; className?: string }) {
+  const theme = useSettings((s) => s.theme);
+  return <Image src={`/parts/${id}-${theme}.webp`} alt="" width={48} height={36} unoptimized className={`shrink-0 rounded-sm ${className}`} />;
+}
 
 export function specLine(p: HardwareComponent): string {
   switch (p.category) {
@@ -42,7 +49,7 @@ export function Inventory({ only, onPick }: { only?: string[]; onPick?: () => vo
       <li key={p.id}>
         <button type="button" data-part={p.id} aria-pressed={held} disabled={s.running} onClick={() => { if (held) s.drop(); else { s.pickUp(p.id); onPick?.(); } }}
           className={`flex w-full items-start gap-2 rounded-sm px-2.5 py-2 text-left transition-colors disabled:opacity-50 ${held ? 'bg-text text-bg' : 'hover:bg-surface'}`}>
-          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{p.name}</span><span className={`block text-xs ${held ? 'opacity-80' : 'text-muted'}`}>{specLine(p)}</span>
+          <PartThumb id={p.id} className="mt-0.5" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{p.name}</span><span className={`block text-xs ${held ? 'opacity-80' : 'text-muted'}`}>{specLine(p)}</span>
             {clash && !held && <span className="block text-xs text-err">{x('Does not fit this build', 'Tidak muat dalam binaan ini')}</span>}</span>
           {n > 0 && <span className="shrink-0 text-xs font-semibold tabular-nums">{x(`${n} in use`, `${n} dipasang`)}</span>}
         </button>

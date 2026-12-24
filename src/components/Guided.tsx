@@ -10,6 +10,7 @@ import { useProgress } from '@/store/progress';
 import { prefersReducedMotion, useHydrated, useLang } from '@/store/settings';
 import { isSettled, useWorkshop } from '@/store/workshop';
 import { play } from '@/lib/sound';
+import { soundOf } from '@/sim/sounds';
 import { ChecksPanel, DiagnosisPanel, SelectionPanel } from './sim/Panels';
 import { Simulator } from './sim/Simulator';
 import { TaskList, placeOf, useRunState } from './sim/Tasks';
@@ -47,7 +48,7 @@ export function Guided() {
   useEffect(() => {
     if (!finished || show !== null || !live.current) return;
     const st = useGuide.getState(); if (st.done.includes(stage.id)) return;
-    st.set({ done: [...st.done, stage.id], prepared: st.prepared.filter((p) => p !== stage.id) }); useProgress.getState().completeStage(stage.id); play('success');
+    st.set({ done: [...st.done, stage.id], prepared: st.prepared.filter((p) => p !== stage.id) }); useProgress.getState().completeStage(stage.id); play('complete');
   }, [finished, stage.id, show]);
 
   const open = (id: string) => { if (show !== null) return; const st = useGuide.getState(); s.drop(); st.set({ stage: id, starts: st.starts[id] && st.done.includes(id) ? st.starts : { ...st.starts, [id]: s.build } }); setTab('guide'); setMap(false); };
@@ -77,7 +78,7 @@ export function Guided() {
           while (W.getState().held && W.getState().held!.turns !== 0 && !stop.current) { W.getState().rotate(); await wait(420); }
           await wait(500);
         }
-        b = applyAll(b, [a]); W.setState({ build: b, held: null }); play(a.type === 'connect' ? 'snap' : a.type === 'secure' ? 'screw' : 'click'); await wait(t.solve!.length > 3 ? pace / 2.5 : pace);
+        b = applyAll(b, [a]); W.setState({ build: b, held: null }); play(soundOf(a, { ok: true, code: 'ok', build: b })); await wait(t.solve!.length > 3 ? pace / 2.5 : pace);
       }
     }
     if (live.current) { W.setState({ build: before, held: null, message: { text: { en: 'That was the demonstration. Now try it yourself.', ms: 'Itu demonstrasinya. Sekarang cuba sendiri.' }, tone: 'info', n: Date.now() } }); const t = stage.tasks.find((q) => !taskDone(q, before, run, answered)); W.getState().look(t?.at ?? null, t && placeOf(t)); }

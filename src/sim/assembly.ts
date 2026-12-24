@@ -1,8 +1,10 @@
 import { findPart, getPart } from '@/data/hardware';
 import { DIMMS, dimmSlotsOf, isLive, part } from './build';
+import { DAB, pasteFrom } from './paste';
+import { allTight, fullTurns, isTight, keepsEven, screwPlan } from './screws';
 import { connectors, getAttachment, getConnector, hotPluggable } from './connectors';
 import type {
-  AssemblyStep, BiosSettings, BuildConfiguration, CableId, CableState, FanSlot, InstallState, L, SlotId,
+  AssemblyStep, BiosSettings, BuildConfiguration, CableId, CableState, Channel, Dab, FanSlot, InstallState, L, SlotId,
 } from './types';
 
 export type FrontPins = '1-3' | '2-4' | '5-7' | '6-8';
@@ -14,6 +16,8 @@ export type Action =
   | { type: 'install'; slot: SlotId; id: string; turns?: number; place?: 'bench' | 'case' }
   | { type: 'secure'; slot: SlotId }
   | { type: 'unsecure'; slot: SlotId }
+  /** Turns one screw. The part is secured when every screw is tight. */
+  | { type: 'tighten'; slot: SlotId; n: number }
   | { type: 'remove'; slot: SlotId }
   | { type: 'mount' }
   | { type: 'unmount' }
@@ -22,6 +26,7 @@ export type Action =
   | { type: 'replaceCable'; cable: CableId }
   | { type: 'socket'; open: boolean }
   | { type: 'paste'; amount: BuildConfiguration['paste'] }
+  | { type: 'dab'; dab: Dab }
   | { type: 'film' }
   | { type: 'standoffs'; value: BuildConfiguration['standoffs'] }
   | { type: 'ioShield' }
@@ -31,8 +36,12 @@ export type Action =
   | { type: 'psuSwitch'; on: boolean }
   | { type: 'psuFan'; blocked: boolean }
   | { type: 'fanDirection'; slot: FanSlot; value: 'intake' | 'exhaust' }
-  | { type: 'route'; cable: CableId; on: boolean }
+  | { type: 'fanSpeed'; slot: FanSlot; value: number }
+  | { type: 'fanHub'; on: boolean }
+  | { type: 'route'; cable: CableId; on: boolean; via?: Channel }
   | { type: 'cableTies'; on: boolean }
+  | { type: 'anchor'; n: number; on: boolean }
+  | { type: 'usb'; value: BuildConfiguration['usb'] }
   | { type: 'monitorInput'; value: 'DP' | 'HDMI' }
   | { type: 'displayCable'; value: 'DP' | 'HDMI' }
   | { type: 'installOs'; slot: BuildConfiguration['osOn'][number] }
@@ -68,7 +77,7 @@ export interface ActionResult {
 /** Actions that touch the inside of the computer, so mains power must be off first. */
 const internal = (a: Action): boolean => {
   switch (a.type) {
-    case 'psuSwitch': case 'monitorInput': case 'displayCable': case 'bios': case 'installOs': case 'firmware':
+    case 'psuSwitch': case 'monitorInput': case 'displayCable': case 'bios': case 'installOs': case 'firmware': case 'fanSpeed': case 'usb':
       return false;
     case 'connect': case 'disconnect': case 'replaceCable':
       return !hotPluggable.includes(a.cable);
@@ -173,15 +182,43 @@ export function applyAction(build: BuildConfiguration, action: Action, ctx: Acti
       if (action.slot === 'motherboard' && !b.boardInCase) return fail('needs-step', t('Mount the board in the case before you fasten its screws.', 'Pasang papan dalam casis sebelum mengetatkan skru.'));
       if (s.secured && s.seated) return fail('nothing', t('It is already secured.', 'Ia sudah dikemaskan.'));
       s.seated = true; s.secured = true;
+      { const p = screwPlan(b, action.slot); if (p) { b.turns[action.slot] = fullTurns(p); if (action.slot === 'cooler') b.unevenPressure = false; } }
       if (action.slot === 'cpu') b.socketOpen = false;
       return done(t(`${getPart(s.id).name} is secured.`, `${getPart(s.id).name} sudah dikemaskan.`), { state: 'secured' });
+    }
+
+    case 'tighten': {
+      const s = b.slots[action.slot]; const p = screwPlan(b, action.slot);
+      if (!s || !p || !p.at[action.n]) return fail('nothing', t('There is no screw here.', 'Tiada skru di sini.'));
+      if (action.slot === 'motherboard' && !b.boardInCase) return fail('needs-step', t('Mount the board in the case before you fasten its screws.', 'Pasang papan dalam casis sebelum mengetatkan skru.'));
+      if (s.secured) return fail('nothing', t('Every screw is already tight.', 'Semua skru sudah ketat.'));
+      const turns = b.turns[action.slot] ?? [];
+      if (isTight(p, turns, action.n)) return fail('nothing', t('That screw is tight. Going further strips the thread.', 'Skru itu sudah ketat. Jika diteruskan, bebenang akan rosak.'));
+      const even = keepsEven(p, turns, action.n);
+      const why = p.at.length === 2
+        ? t('Turn the other screw now. Two turns on the same side tilt the cooler.', 'Pusing skru yang satu lagi. Dua pusingan pada sisi yang sama mencondongkan penyejuk.')
+        : t('Go to the opposite corner. Tightening neighbours first lifts the other side off the CPU.', 'Pergi ke sudut bertentangan. Mengetatkan yang bersebelahan dahulu mengangkat sisi lain dari CPU.');
+      if (!even && ctx.strict) return fail('misaligned', why, { mistake: true, state: 'partial' });
+      const next = [...turns, action.n]; b.turns[action.slot] = next;
+      if (!even) b.unevenPressure = true;
+      const left = p.at.length * p.passes - next.length;
+      if (allTight(p, next)) {
+        s.seated = true; s.secured = true;
+        if (action.slot === 'cooler' && b.unevenPressure) return warn(t('Every screw is tight, but the pressure is uneven. Loosen the cooler and tighten corner to corner.', 'Semua skru ketat, tetapi tekanan tidak sekata. Longgarkan penyejuk dan ketatkan dari sudut ke sudut.'), { state: 'secured' });
+        return done(t(`The last screw is snug. ${getPart(s.id).name} is secured.`, `Skru terakhir sudah kemas. ${getPart(s.id).name} sudah dikemaskan.`), { state: 'secured' });
+      }
+      if (!even) return warn(why, { state: 'partial' });
+      return done(p.passes > 1 && !isTight(p, next, action.n)
+        ? t(`Half a turn. ${left} to go.`, `Separuh pusingan. ${left} lagi.`)
+        : t(`Snug. ${left} ${left === 1 ? 'screw' : p.passes > 1 ? 'turns' : 'screws'} to go.`, `Kemas. ${left} ${p.passes > 1 ? 'pusingan' : 'skru'} lagi.`), { state: 'partial' });
     }
 
     case 'unsecure': {
       const s = b.slots[action.slot];
       if (!s) return fail('nothing', t('There is nothing here.', 'Tiada apa-apa di sini.'));
       if (action.slot === 'cpu' && b.slots.cooler) return fail('blocked-by', t('The cooler covers the socket. Remove it first.', 'Penyejuk menutupi soket. Tanggalkan dahulu.'));
-      s.secured = false;
+      s.secured = false; delete b.turns[action.slot];
+      if (action.slot === 'cooler') b.unevenPressure = false;
       if (action.slot === 'cpu') b.socketOpen = true;
       return done(t(`${getPart(s.id).name} is released.`, `${getPart(s.id).name} sudah dilepaskan.`), { state: 'partial' });
     }
@@ -192,9 +229,9 @@ export function applyAction(build: BuildConfiguration, action: Action, ctx: Acti
       const blocker = removalBlocker(b, action.slot);
       if (blocker) return fail('blocked-by', blocker);
       const dropped = dropCables(action.slot);
-      delete b.slots[action.slot];
-      if (action.slot === 'cooler') b.paste = 'none';
-      if (action.slot === 'cpu') { b.socketOpen = true; b.paste = 'none'; }
+      delete b.slots[action.slot]; delete b.turns[action.slot];
+      if (action.slot === 'cooler') { b.paste = 'none'; b.pasteDab = null; b.unevenPressure = false; }
+      if (action.slot === 'cpu') { b.socketOpen = true; b.paste = 'none'; b.pasteDab = null; }
       if (action.slot === 'motherboard') { b.boardInCase = false; b.socketOpen = false; b.firmware = 0; }
       if (action.slot === 'psu') { b.hidden = b.hidden.filter((h) => h !== 'psu-dead'); b.foreignCables = false; b.psuSwitch = false; }
       if (DIMMS.includes(action.slot)) b.hidden = b.hidden.filter((h) => h !== 'ram-defective');
@@ -212,7 +249,7 @@ export function applyAction(build: BuildConfiguration, action: Action, ctx: Acti
       const issue = mountIssue(b, ctx.strict, b.slots.motherboard.id);
       if (issue) return fail(issue.code, issue.message);
       b.boardInCase = true;
-      b.slots.motherboard.secured = false;
+      b.slots.motherboard.secured = false; delete b.turns.motherboard;
       return done(t('The board sits on its standoffs with the rear ports aligned. Fasten the screws.', 'Papan terletak di atas standoff dengan port belakang sejajar. Pasang skru.'), { state: 'partial' });
     }
 
@@ -221,7 +258,7 @@ export function applyAction(build: BuildConfiguration, action: Action, ctx: Acti
       if (b.slots.pcie1) return fail('blocked-by', t('Remove the graphics card before you lift out the board.', 'Tanggalkan kad grafik sebelum mengangkat papan.'));
       for (const c of connectors) if (c.needs.includes('motherboard') && c.inCase) b.cables[c.id] = 'off';
       b.boardInCase = false;
-      b.slots.motherboard!.secured = false;
+      b.slots.motherboard!.secured = false; delete b.turns.motherboard;
       return done(t('The board is back on the bench. Its case cables were unplugged.', 'Papan kembali di atas meja. Kabel casis telah dicabut.'), { state: 'installed' });
     }
 
@@ -284,14 +321,17 @@ export function applyAction(build: BuildConfiguration, action: Action, ctx: Acti
         : t('The retention lever is closed.', 'Tuil penahan ditutup.'));
     }
 
-    case 'paste': {
+    case 'paste': case 'dab': {
       if (!b.slots.cpu) return fail('dependency', t('Install the CPU first.', 'Pasang CPU dahulu.'));
       if (b.slots.cooler) return fail('blocked-by', t('Remove the cooler to reach the CPU.', 'Tanggalkan penyejuk untuk mencapai CPU.'));
-      b.paste = action.amount;
-      if (action.amount === 'none') return done(t('The heat spreader is clean.', 'Penyebar haba sudah bersih.'));
-      if (action.amount !== 'good') return warn(action.amount === 'little'
+      const amount = action.type === 'dab' ? pasteFrom(action.dab) : action.amount;
+      b.paste = amount; b.pasteDab = action.type === 'dab' ? action.dab : amount === 'none' ? null : DAB[amount];
+      if (amount === 'none') return done(t('The heat spreader is clean.', 'Penyebar haba sudah bersih.'));
+      if (amount !== 'good') return warn(amount === 'little'
         ? t('That is too little. Dry patches will trap heat.', 'Itu terlalu sedikit. Tompok kering akan memerangkap haba.')
-        : t('That is too much. It will squeeze out over the edges.', 'Itu terlalu banyak. Ia akan terkeluar di tepi.'));
+        : amount === 'uneven'
+          ? t('The dab is off centre, so one side of the CPU stays dry. Clean it off and try again.', 'Titik pes tidak di tengah, jadi satu sisi CPU kekal kering. Bersihkan dan cuba lagi.')
+          : t('That is too much. It will squeeze out over the edges.', 'Itu terlalu banyak. Ia akan terkeluar di tepi.'));
       return done(t('A pea-sized amount is right. The cooler will spread it.', 'Saiz sebiji kacang pis adalah tepat. Penyejuk akan meratakannya.'));
     }
 
@@ -339,10 +379,25 @@ export function applyAction(build: BuildConfiguration, action: Action, ctx: Acti
     case 'route':
       if (b.cables[action.cable] !== 'on') return fail('dependency', t('Connect the cable before you route it.', 'Sambungkan kabel sebelum menyusunnya.'));
       b.routed = b.routed.filter((x) => x !== action.cable);
-      if (action.on) b.routed.push(action.cable);
+      delete b.channels[action.cable];
+      if (action.on) { b.routed.push(action.cable); if (action.via && action.via !== naturalChannel(action.cable)) b.channels[action.cable] = action.via; }
+      if (action.on && b.channels[action.cable]) return done(t('Routed behind the tray, but this opening is far from its connector. The cable takes a longer way.', 'Disusun di belakang dulang, tetapi bukaan ini jauh dari penyambungnya. Kabel mengambil laluan lebih panjang.'));
       return done(action.on ? t('Cable routed behind the tray.', 'Kabel disusun di belakang dulang.') : t('Cable moved to the front.', 'Kabel dialihkan ke hadapan.'));
 
-    case 'cableTies': b.cableTies = action.on; return done(action.on ? t('Cables tied down.', 'Kabel diikat.') : t('Cable ties removed.', 'Pengikat kabel ditanggalkan.'));
+    case 'fanSpeed': b.fanSpeed[action.slot] = Math.max(0, Math.min(1, action.value)); return done(t(`Fan set to ${Math.round(b.fanSpeed[action.slot] * 100)}%.`, `Kipas ditetapkan kepada ${Math.round(b.fanSpeed[action.slot] * 100)}%.`));
+    case 'fanHub':
+      if (!b.slots.case) return fail('dependency', t('Place a case first.', 'Letakkan casis dahulu.'));
+      b.fanHub = action.on; b.cables.hubPower = 'off'; b.routed = b.routed.filter((c) => c !== 'hubPower');
+      return done(action.on
+        ? t('Fan hub fitted behind the tray. It needs its own SATA power plug.', 'Hab kipas dipasang di belakang dulang. Ia memerlukan palam kuasa SATA sendiri.')
+        : t('Fan hub removed. Each fan uses its own header again.', 'Hab kipas ditanggalkan. Setiap kipas menggunakan pengepala sendiri semula.'));
+    case 'usb': b.usb = action.value; return done(action.value === 'none' ? t('USB stick unplugged.', 'Pemacu USB dicabut.') : t('USB stick plugged into a rear port.', 'Pemacu USB dipalam ke port belakang.'));
+    case 'anchor':
+      if (!b.slots.case) return fail('dependency', t('Place a case first.', 'Letakkan casis dahulu.'));
+      b.anchors = b.anchors.filter((n) => n !== action.n); if (action.on) b.anchors.push(action.n);
+      b.cableTies = b.anchors.length === ANCHORS;
+      return done(action.on ? t('Tie fastened. Leave a little slack.', 'Pengikat dipasang. Tinggalkan sedikit kelonggaran.') : t('Tie removed.', 'Pengikat ditanggalkan.'));
+    case 'cableTies': b.cableTies = action.on; b.anchors = action.on ? [0, 1, 2, 3] : []; return done(action.on ? t('Cables tied down.', 'Kabel diikat.') : t('Cable ties removed.', 'Pengikat kabel ditanggalkan.'));
     case 'monitorInput': b.monitorInput = action.value; return done(t(`Monitor input set to ${action.value}.`, `Input monitor ditetapkan kepada ${action.value}.`));
     case 'displayCable': b.displayCable = action.value; return done(t(`Now using a ${action.value} cable.`, `Kini menggunakan kabel ${action.value}.`));
     case 'installOs':
@@ -457,6 +512,7 @@ export function cableProblem(b: BuildConfiguration, cable: CableId): L | null {
       if (gpu?.power.type === 'none') return t('This card runs from the PCIe slot and has no power connector.', 'Kad ini menggunakan kuasa slot PCIe dan tiada penyambung kuasa.');
       if (gpu && psu && (gpu.power.type === '8-pin' ? psu.pcie8 : psu.pcie12v) < gpu.power.count) return t(`The card needs ${gpu.power.count} × ${gpu.power.type} and the power supply does not provide it.`, `Kad ini memerlukan ${gpu.power.count} × ${gpu.power.type} dan bekalan kuasa tidak menyediakannya.`);
       return null;
+    case 'hubPower': return b.fanHub ? null : t('There is no fan hub in this build.', 'Tiada hab kipas dalam binaan ini.');
     case 'pump': return part(b, 'cooler', 'cooler')?.type === 'aio' ? null : t('This cooler has no pump.', 'Penyejuk ini tiada pam.');
     case 'usbC': return mb && !mb.usbC ? t('This board has no USB-C header.', 'Papan ini tiada pengepala USB-C.') : null;
     default: return null;
@@ -509,12 +565,24 @@ export const assemblyGraph: AssemblyStep[] = [
   { id: 'inspect', requires: ['cooler', 'ram', 'm2', 'power', 'gpu', 'front', 'external'] },
 ];
 
-/** Cable management quality from 0 to 100. */
-export function cableScore(b: BuildConfiguration): { score: number; fanHazard: CableId[] } {
+/** Tie points behind the tray. */
+export const ANCHORS = 4;
+const TOP: CableId[] = ['eps1', 'eps2', 'fanTop', 'fanRear'];
+const LOW: CableId[] = ['sataPower1', 'sataPower2', 'sataData1', 'sataData2', 'fpPower', 'fpReset', 'fpPowerLed', 'fpHddLed', 'hdAudio', 'hubPower'];
+/** The tray opening closest to where a cable plugs in. */
+export const naturalChannel = (c: CableId): Channel => (TOP.includes(c) ? 'top' : LOW.includes(c) ? 'low' : 'side');
+export const channelOf = (b: BuildConfiguration, c: CableId): Channel => b.channels[c] ?? naturalChannel(c);
+
+export interface CableReport { score: number; fanHazard: CableId[]; loose: CableId[]; detours: CableId[]; missing: CableId[]; ties: number }
+/** Cable management quality from 0 to 100, with everything that costs points. */
+export function cableScore(b: BuildConfiguration): CableReport {
   const inside = connectors.filter((c) => c.inCase && b.cables[c.id] === 'on').map((c) => c.id);
-  if (!inside.length) return { score: 0, fanHazard: [] };
+  const missing = b.boardInCase ? (['atx24', 'eps1', 'fpPower', ...(b.slots.pcie1 && part(b, 'pcie1', 'gpu')?.power.type !== 'none' ? ['gpuPower'] : [])] as CableId[]).filter((c) => b.cables[c] !== 'on') : [];
+  const ties = b.anchors.length;
+  if (!inside.length) return { score: 0, fanHazard: [], loose: [], detours: [], missing, ties };
   const loose = inside.filter((c) => !b.routed.includes(c));
   const fanHazard = loose.filter((c) => ['eps1', 'gpuPower', 'hdAudio', 'usb3'].includes(c));
+  const detours = inside.filter((c) => b.routed.includes(c) && b.channels[c] && b.channels[c] !== naturalChannel(c));
   const routed = (inside.length - loose.length) / inside.length;
-  return { score: Math.max(0, Math.round(routed * 80 + (b.cableTies ? 20 : 0) - fanHazard.length * 5)), fanHazard };
+  return { score: Math.max(0, Math.round(routed * 80 + (ties / ANCHORS) * 20 - fanHazard.length * 5 - detours.length * 3 - missing.length * 10)), fanHazard, loose, detours, missing, ties };
 }

@@ -14,14 +14,14 @@ import { useThermal } from './sim/useThermal';
 import { Mark, Meter, Segmented } from './ui';
 
 const IDS = Object.keys(WORKLOADS) as WorkloadId[];
-const COMPARED: WorkloadId[] = ['web', 'gaming', 'render', 'multitask'];
+const COMPARED: WorkloadId[] = ['web', 'office', 'code', 'gaming', 'render', 'render3d', 'multitask', 'ai'];
 
 export function PerformanceLab() {
   const { x, l } = useLang(); const s = useWorkshop(); const ready = useHydrated((h) => h.ready);
   const [cfg, setCfg] = useState<LabConfig>(labDefault); const [other, setOther] = useState<LabConfig | null>(null); const [work, setWork] = useState<WorkloadId>('idle'); const [tab, setTab] = useState('monitor'); const [stopped, setStopped] = useState<'thermal' | 'psu' | null>(null);
   const build = useMemo(() => labBuild(cfg), [cfg]);
   // Parts are swapped with the computer off, then it starts again by itself.
-  useEffect(() => { if (!ready) return; useWorkshop.getState().start('free', build); useWorkshop.getState().set({ airflow: true }); setStopped(null); const t = setTimeout(() => useWorkshop.getState().power(), 500); return () => clearTimeout(t); }, [ready, build]);
+  useEffect(() => { if (!ready) return; useWorkshop.getState().start('free', build); useWorkshop.getState().set({ airflow: true }); setStopped(null); const t = setTimeout(() => useWorkshop.getState().power({ demo: true }), 500); return () => clearTimeout(t); }, [ready, build]);
   const on = s.running && isSettled(s) && s.report?.outcome === 'os';
   const th = useThermal(build, work, on, 5, (why) => { setStopped(why); s.shutDown(); });
   useEffect(() => { th.reset(); }, [build]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -35,6 +35,7 @@ export function PerformanceLab() {
     cpu: [x('The CPU sets the pace', 'CPU menentukan kadar'), x('The processor is the busiest part. A faster graphics card would not help here.', 'Pemproses ialah bahagian paling sibuk. Kad grafik lebih laju tidak membantu di sini.')],
     gpu: [x('The graphics card sets the pace', 'Kad grafik menentukan kadar'), work === 'render' ? x('The export hands much of its work to the graphics card, so a faster card would shorten it more than a faster CPU.', 'Eksport menyerahkan banyak kerja kepada kad grafik, jadi kad lebih laju memendekkannya lebih daripada CPU lebih laju.') : x('The CPU waits for frames to be drawn. That is normal in games, and lower graphics settings help first.', 'CPU menunggu bingkai dilukis. Ini biasa dalam permainan, dan tetapan grafik lebih rendah membantu dahulu.')],
     memory: [x('Not enough memory', 'Memori tidak mencukupi'), x('The work needs more RAM than is installed, so data spills over to the much slower drive.', 'Kerja memerlukan lebih RAM daripada yang dipasang, jadi data melimpah ke pemacu yang jauh lebih perlahan.')],
+    vram: [x('Not enough video memory', 'Memori video tidak mencukupi'), x('The model or scene does not fit on the graphics card, so parts of it travel over PCIe again and again.', 'Model atau adegan tidak muat pada kad grafik, jadi sebahagiannya bergerak melalui PCIe berulang kali.')],
     thermal: [x('Heat is slowing it down', 'Haba memperlahankannya'), x('The CPU lowers its speed to stay under its limit. Better cooling gives performance back.', 'CPU menurunkan kelajuan supaya kekal di bawah had. Penyejukan lebih baik memulihkan prestasi.')],
     psu: [x('The power supply is overloaded', 'Bekalan kuasa terlebih beban'), x('The parts ask for more than its rating, so its protection switches the computer off.', 'Bahagian meminta lebih daripada kadarnya, jadi perlindungannya mematikan komputer.')],
   };

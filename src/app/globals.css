@@ -9,6 +9,7 @@
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
   --color-on-accent: var(--on-accent);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
@@ -22,17 +23,17 @@
 
 :root, [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #08090c; --panel: #111318; --surface: #191c23; --raised: #232730; --line: #2a2e38;
-  --text: #f5f5f7; --muted: #9297a3;
-  --accent: #2997ff; --on-accent: #06101c; --ok: #34c759; --warn: #ffb340; --err: #ff6a61;
-  --series-1: #3987e5; --series-2: #d95926;
+  --bg: #0b0f14; --panel: #121923; --surface: #1a2330; --raised: #26334a; --line: #2a3648;
+  --text: #f8fafc; --muted: #9dadc3;
+  --accent: #4b8df8; --accent-2: #22d3ee; --on-accent: #04101f; --ok: #22c55e; --warn: #f59e0b; --err: #f87171;
+  --series-1: #3987e5; --series-2: #d95926; --series-3: #00a888;
 }
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #f4f5f7; --panel: #ffffff; --surface: #eceef2; --raised: #dfe3e9; --line: #cfd4dc;
-  --text: #14161b; --muted: #555b68;
-  --accent: #0063cc; --on-accent: #ffffff; --ok: #17743a; --warn: #8a5300; --err: #c4261d;
-  --series-1: #2a78d6; --series-2: #eb6834;
+  --bg: #f3f6fa; --panel: #ffffff; --surface: #e8edf4; --raised: #dae2ed; --line: #c9d3e0;
+  --text: #0f172a; --muted: #4b5a70;
+  --accent: #1a59cc; --accent-2: #0e7490; --on-accent: #ffffff; --ok: #146b38; --warn: #8a5300; --err: #c4261d;
+  --series-1: #2a78d6; --series-2: #eb6834; --series-3: #00a583;
 }
 [data-contrast='high'][data-theme='dark'], [data-contrast='high']:not([data-theme]) {
   --bg: #000; --panel: #000; --surface: #0d0f13; --raised: #1c1f27; --line: #8b909c; --text: #fff; --muted: #d5d8df; --accent: #6db7ff; --err: #ff8f88; --ok: #5ee07f; --warn: #ffc875;
@@ -76,6 +77,17 @@
   .link:hover { text-decoration-thickness: 2px; }
   .wrap { width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: clamp(1.1rem, 4vw, 2.5rem); }
   .scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+}
+
+/* Fingers need more room than a mouse pointer. */
+@media (pointer: coarse) { .btn-sm { min-height: 2.5rem; } }
+
+/* Only the open certificate goes to the printer, on one landscape page. */
+.print-sheet { display: none; }
+@page { size: A4 landscape; margin: 0; }
+@media print {
+  body:has(> .print-sheet) > *:not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; width: 100vw; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
 [data-motion='reduced'] *, [data-motion='reduced'] *::before, [data-motion='reduced'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

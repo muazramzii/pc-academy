@@ -13,15 +13,19 @@ export const NAV: { id: string; name: L; items: Item[] }[] = [
     { href: '/demo', name: t('Interactive demo', 'Demo interaktif'), about: t('Assemble a computer in about four minutes', 'Pasang komputer dalam kira-kira empat minit') },
     { href: '/build', name: t('Guided build', 'Binaan berpandu'), about: t('17 stages, from safety to first boot', '17 peringkat, dari keselamatan ke but pertama') },
     { href: '/workshop', name: t('Free build workshop', 'Bengkel binaan bebas'), about: t('Any parts, any order, real consequences', 'Mana-mana bahagian, mana-mana urutan, akibat sebenar') },
+    { href: '/os-install', name: t('System installation', 'Pemasangan sistem'), about: t('From an installer stick to a working desktop', 'Dari pemacu USB pemasang ke desktop yang berfungsi') },
     { href: '/compatibility', name: t('Compatibility lab', 'Makmal keserasian'), about: t('Check whether parts work together', 'Semak sama ada bahagian serasi') },
+    { href: '/budget', name: t('PC budget builder', 'Perancang bajet PC'), about: t('Plan a computer in ringgit', 'Rancang komputer dalam ringgit') },
   ] },
   { id: 'diagnose', name: t('Diagnose', 'Diagnosis'), items: [
     { href: '/troubleshoot', name: t('Troubleshooting lab', 'Makmal penyelesaian masalah'), about: t('25 broken computers to repair', '25 komputer rosak untuk dibaiki') },
+    { href: '/career', name: t('Repair shop', 'Kedai pembaikan'), about: t('Work through customer jobs, from trainee to master', 'Selesaikan tugas pelanggan, dari pelatih ke pakar') },
     { href: '/bios', name: t('BIOS and boot simulator', 'Simulator BIOS dan but'), about: t('Follow the start-up sequence step by step', 'Ikuti urutan permulaan langkah demi langkah') },
+    { href: '/airflow', name: t('Airflow lab', 'Makmal aliran udara'), about: t('Turn fans and watch the temperatures react', 'Pusingkan kipas dan lihat suhu bertindak balas') },
     { href: '/performance', name: t('Performance lab', 'Makmal prestasi'), about: t('Heat, power and bottlenecks under load', 'Haba, kuasa dan kekangan semasa beban') },
   ] },
   { id: 'learn', name: t('Learn', 'Belajar'), items: [
-    { href: '/academy', name: t('Learning academy', 'Akademi pembelajaran'), about: t('Eight courses with exercises and quizzes', 'Lapan kursus dengan latihan dan kuiz') },
+    { href: '/academy', name: t('Learning academy', 'Akademi pembelajaran'), about: t('Three paths and ten courses with exercises', 'Tiga laluan dan sepuluh kursus dengan latihan') },
     { href: '/explorer', name: t('Hardware explorer', 'Peneroka perkakasan'), about: t('Turn every part around and take it apart', 'Putar setiap bahagian dan leraikan') },
     { href: '/glossary', name: t('Hardware glossary', 'Glosari perkakasan'), about: t('Short definitions of common terms', 'Takrifan ringkas istilah biasa') },
   ] },
@@ -70,7 +74,7 @@ function Header() {
     <header ref={ref} className="sticky top-0 z-50 border-b border-line bg-[color-mix(in_oklab,var(--bg)_82%,transparent)] backdrop-blur-lg">
       <div className="wrap flex h-16 items-center gap-6">
         <Link href="/" className="rounded-sm" aria-label={x('PC Academy home', 'Laman utama PC Academy')}><Logo /></Link>
-        <nav aria-label={x('Main', 'Utama')} className="hidden gap-1 md:flex">
+        <nav aria-label={x('Main', 'Utama')} className="hidden gap-1 lg:flex">
           {NAV.map((g) => (
             <div key={g.id} className="relative">
               <button type="button" id={`nav-${g.id}`} aria-expanded={open === g.id} aria-controls={`menu-${g.id}`} onClick={() => setOpen(open === g.id ? null : g.id)} className={`flex items-center gap-1.5 rounded-sm px-3 py-2 text-[0.95rem] font-semibold hover:text-text ${open === g.id || g.items.some((i) => here(i.href)) ? 'text-text' : 'text-muted'}`}>{l(g.name)}<svg viewBox="0 0 12 12" className={`size-3 transition-transform ${open === g.id ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg></button>
@@ -82,11 +86,11 @@ function Header() {
           <button type="button" className="btn btn-sm btn-quiet" onClick={() => set({ lang: lang === 'en' ? 'ms' : 'en' })} lang={lang === 'en' ? 'ms' : 'en'} data-testid="language">{lang === 'en' ? 'Bahasa Melayu' : 'English'}</button>
           <button type="button" className="btn btn-sm btn-quiet hidden sm:inline-flex" onClick={() => set({ theme: theme === 'dark' ? 'light' : 'dark' })} data-testid="theme">{theme === 'dark' ? x('Light theme', 'Tema cerah') : x('Dark theme', 'Tema gelap')}</button>
           <Link href="/settings" className="btn btn-sm btn-quiet hidden sm:inline-flex">{x('Settings', 'Tetapan')}</Link>
-          <button type="button" className="btn btn-sm md:hidden" aria-expanded={menu} aria-controls="menu-all" onClick={() => setMenu(!menu)}>{menu ? x('Close', 'Tutup') : x('Menu', 'Menu')}</button>
+          <button type="button" className="btn btn-sm lg:hidden" aria-expanded={menu} aria-controls="menu-all" onClick={() => setMenu(!menu)}>{menu ? x('Close', 'Tutup') : x('Menu', 'Menu')}</button>
         </div>
       </div>
       {menu && (
-        <nav id="menu-all" aria-label={x('Main', 'Utama')} className="scroll-thin max-h-[calc(100dvh-4rem)] space-y-5 overflow-y-auto border-t border-line bg-panel px-3 py-5 md:hidden">
+        <nav id="menu-all" aria-label={x('Main', 'Utama')} className="scroll-thin max-h-[calc(100dvh-4rem)] space-y-5 overflow-y-auto border-t border-line bg-panel px-3 py-5 lg:hidden">
           {NAV.map((g) => <div key={g.id}><h2 className="px-3 pb-1 text-sm font-semibold text-muted">{l(g.name)}</h2>{g.items.map(entry)}</div>)}
           <div className="flex gap-2 px-3"><button type="button" className="btn btn-sm" onClick={() => set({ theme: theme === 'dark' ? 'light' : 'dark' })}>{theme === 'dark' ? x('Light theme', 'Tema cerah') : x('Dark theme', 'Tema gelap')}</button><Link href="/settings" className="btn btn-sm">{x('Settings', 'Tetapan')}</Link><Link href="/about" className="btn btn-sm">{x('About', 'Perihal')}</Link></div>
         </nav>

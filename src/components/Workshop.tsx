@@ -7,11 +7,13 @@ import { isSettled, loadSavedBuild, useWorkshop } from '@/store/workshop';
 import { ChecksPanel, DiagnosisPanel, SelectionPanel } from './sim/Panels';
 import { Inventory } from './sim/Inventory';
 import { PowerButton, Simulator } from './sim/Simulator';
+import { useOsFlow } from './OsLab';
 
 /** Free build. Safe mistakes are allowed so the boot result can teach. */
 export function Workshop() {
   const { x } = useLang(); const s = useWorkshop(); const [tab, setTab] = useState('part'); const ready = useHydrated((h) => h.ready);
   const settled = isSettled(s); const outcome = s.report?.outcome;
+  useOsFlow();
   useEffect(() => { if (ready) useWorkshop.getState().start('free', loadSavedBuild() ?? emptyBuild()); }, [ready]);
   useEffect(() => { if (s.attempt > 0) setTab('result'); }, [s.attempt]);
   useEffect(() => { if (s.held || s.selected) setTab('part'); }, [s.held, s.selected]);

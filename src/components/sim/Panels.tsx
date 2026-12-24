@@ -8,12 +8,15 @@ import { effectivePaste, installStateOf, isLive } from '@/sim/build';
 import { checkCompatibility, estimatePeakWatts, partsFromBuild } from '@/sim/compat';
 import { getAttachment, getConnector } from '@/sim/connectors';
 import { benchTest, cableChoices, dependencies, observe, slotChoices, type Choice, type Edge, type Node } from '@/sim/observe';
-import type { BuildConfiguration, CableId, CompatStatus, FaultId, L, Outcome, SlotId } from '@/sim/types';
+import type { BuildConfiguration, CableId, CompatStatus, FanSlot, FaultId, L, Outcome, SlotId } from '@/sim/types';
 import { useLang, useSettings } from '@/store/settings';
 import { useWorkshop } from '@/store/workshop';
 import { Mark, compatTone, useCompatLabel } from '../ui';
 import { STATE_LABEL } from './FlatView';
 import { specLine } from './Inventory';
+import { FanTool, PasteTool, ScrewPad } from './Tools';
+import { DiagnosticLog } from './PowerState';
+import { useOs } from '@/store/osinstall';
 
 export function Choices({ list }: { list: Choice[] }) {
   const { l } = useLang(); const act = useWorkshop((s) => s.act);
@@ -47,9 +50,12 @@ export function SelectionPanel() {
     <div className="space-y-4 p-4" data-testid="selection">
       <div><h3 className="text-lg">{p ? p.name : l(point.label)}</h3><p className="mt-1 text-sm text-muted">{p ? l(point.label) : x('Pick a part from the list to install it here.', 'Pilih bahagian dari senarai untuk dipasang di sini.')}</p></div>
       <p className="text-sm" data-testid="observation">{l(observe(b, sel))}</p>
+      {slot === 'cpu' && it?.secured && !b.slots.cooler && <PasteTool />}
+      {(slot === 'motherboard' || slot === 'cooler' || slot === 'psu') && it && !it.secured && <ScrewPad slot={slot} />}
+      {slot.startsWith('fan') && it && <FanTool slot={slot as FanSlot} />}
       <Choices list={slotChoices(b, slot)} />
       {test && <div><button type="button" className="btn w-full justify-start" onClick={() => setTested({ slot, text: test.result })}>{l(test.label)}</button>{tested?.slot === slot && <p className="mt-2 text-sm" role="status" data-testid="bench-test">{l(test.result)}</p>}</div>}
-      {p && <dl className="divide-y divide-line border-t border-line">{s.mode !== 'mission' && <Row k={x('Status', 'Status')} v={l(STATE_LABEL[st])} />}<Specs id={p.id} advanced={advanced} />{slot === 'cooler' && s.mode !== 'mission' && <Row k={x('Thermal paste', 'Pes haba')} v={{ none: x('None', 'Tiada'), little: x('Too little', 'Terlalu sedikit'), good: x('Right amount', 'Jumlah betul'), excess: x('Too much', 'Terlalu banyak') }[effectivePaste(b)]} />}</dl>}
+      {p && <dl className="divide-y divide-line border-t border-line">{s.mode !== 'mission' && <Row k={x('Status', 'Status')} v={l(STATE_LABEL[st])} />}<Specs id={p.id} advanced={advanced} />{slot === 'cooler' && s.mode !== 'mission' && <Row k={x('Thermal paste', 'Pes haba')} v={{ none: x('None', 'Tiada'), little: x('Too little', 'Terlalu sedikit'), good: x('Right amount', 'Jumlah betul'), excess: x('Too much', 'Terlalu banyak'), uneven: x('Off centre', 'Tidak di tengah') }[effectivePaste(b)]} />}</dl>}
       {related.length > 0 && s.mode !== 'mission' && <ul className="space-y-2">{related.map((r) => <li key={r.rule} className="flex gap-2 text-sm"><Mark tone={compatTone[r.status]} /><span><b className="font-semibold">{l(r.title)}.</b> {l(r.detail)}</span></li>)}</ul>}
       {p && <Link className="link text-sm" href={`/explorer?part=${p.id}`} target="_blank">{x('Open in the hardware explorer (new tab)', 'Buka dalam peneroka perkakasan (tab baharu)')}</Link>}
     </div>
@@ -118,7 +124,7 @@ export function FrontPanelHeader() {
 /** Live compatibility report for the parts in the build. */
 export function ChecksPanel() {
   const b = useWorkshop((s) => s.build); const { x, l } = useLang(); const label = useCompatLabel();
-  const list = useMemo(() => partsFromBuild(b), [b]); const res = checkCompatibility(list); const order: CompatStatus[] = ['incompatible', 'firmware', 'warning', 'info', 'ok'];
+  const list = useMemo(() => partsFromBuild(b), [b]); const res = checkCompatibility(list); const order: CompatStatus[] = ['incompatible', 'firmware', 'warning', 'unverified', 'info', 'ok'];
   const cs = cableScore(b);
   if (!Object.keys(b.slots).length) return <p className="p-4 text-sm text-muted">{x('Install at least two parts to see how they work together.', 'Pasang sekurang-kurangnya dua bahagian untuk melihat keserasian.')}</p>;
   return (
@@ -135,6 +141,7 @@ export function useOutcomeLabel() {
   return (o: Outcome) => ({
     blocked: x('Power-on blocked for safety', 'Penghidupan disekat demi keselamatan'), 'no-power': x('No power', 'Tiada kuasa'), 'no-start': x('Power is available, but it does not start', 'Kuasa ada, tetapi tidak bermula'),
     'post-fail': x('It starts, but the self-test fails', 'Ia bermula, tetapi ujian kendiri gagal'), 'no-display': x('It runs, but there is no picture', 'Ia berjalan, tetapi tiada paparan'), 'no-boot-device': x('Self-test passes, no bootable device', 'Ujian kendiri lulus, tiada peranti boleh but'),
+    installer: x('Setup program is running', 'Program pemasangan sedang berjalan'),
     os: x('Started successfully', 'Berjaya dimulakan'), 'thermal-shutdown': x('Started, then shut down from heat', 'Bermula, kemudian terpadam kerana haba'),
   }[o]);
 }
@@ -149,8 +156,10 @@ export function DiagnosisPanel({ reveal = 'hints' }: { reveal?: 'hints' | 'none'
   const main = r.stoppedBy; const level = main ? open[main] ?? 0 : 0;
   return (
     <div className="space-y-5 p-4" data-testid="diagnosis" data-outcome={r.outcome}>
-      <div className="flex gap-2.5"><Mark tone={r.outcome === 'os' ? 'ok' : r.outcome === 'blocked' ? 'warn' : 'err'} className="mt-1.5" /><h3 className="text-lg">{label(r.outcome)}</h3></div>
+      <div className="flex gap-2.5"><Mark tone={r.outcome === 'os' || r.outcome === 'installer' ? 'ok' : r.outcome === 'blocked' ? 'warn' : 'err'} className="mt-1.5" /><h3 className="text-lg">{label(r.outcome)}</h3></div>
       <BootSteps />
+      <DiagnosticLog />
+      {s.running && (r.outcome === 'installer' || s.build.usb === 'installer') && useOs.getState().state && !s.osOpen && <button type="button" className="btn btn-sm" onClick={() => s.set({ osOpen: true })}>{x('Show the monitor', 'Tunjuk monitor')}</button>}
       {r.outcome === 'blocked' && r.stoppedBy === 'no-cooler' && <div className="space-y-2 text-sm"><p>{x('A CPU without a cooler overheats in seconds. The simulator can show you what the protection does. Never try it on real hardware.', 'CPU tanpa penyejuk terlalu panas dalam beberapa saat. Simulator boleh menunjukkan cara perlindungan bertindak. Jangan cuba pada perkakasan sebenar.')}</p><button type="button" className="btn btn-sm" onClick={() => s.power({ allowNoCooler: true })}>{x('Show the thermal simulation', 'Tunjuk simulasi haba')}</button></div>}
       {main && reveal === 'hints' && (
         <div className="space-y-3">

@@ -47,3 +47,12 @@ describe('compatibility engine', () => {
   });
   it('estimates power from every part', () => expect(estimatePeakWatts(base)).toBe(88 + 115 + 35 + 8 + 7 + 9));
 });
+
+describe('limits that a maker may leave out', () => {
+  const base = { cpu: 'kestrel-7-580x', motherboard: 'aurora-b450m', ram: ['ddr4-16-3600', 'ddr4-16-3600'], gpu: 'vantage-g5', storage: ['nvme-1tb'], psu: 'volt-650', cooler: 'breeze-tower-120', case: 'frame-micro', fans: 2, firmware: 3 };
+  const status = (p: Parameters<typeof checkCompatibility>[0], rule: string) => checkCompatibility(p).find((r) => r.rule === rule)?.status;
+  it('says unverified instead of compatible when the thickness is unknown', () => { expect(status(base, 'gpu-thickness')).toBe('unverified'); expect(status({ ...base, case: 'frame-mid' }, 'gpu-thickness')).toBe('ok'); });
+  it('refuses a card thicker than the case allows', () => expect(status({ ...base, gpu: 'vantage-g9', case: 'frame-mini' }, 'gpu-thickness')).toBe('incompatible'));
+  it('checks memory capacity against the board', () => { expect(status(base, 'ram-capacity')).toBe('ok'); expect(status({ ...base, motherboard: 'aurora-b650i', cpu: 'kestrel-5-760', ram: Array(4).fill('ddr5-32-6000') }, 'ram-capacity')).toBe('incompatible'); });
+  it('warns when tall memory sits under a big cooler', () => { const am5 = { ...base, cpu: 'kestrel-5-760', motherboard: 'aurora-b650', case: 'frame-mid', cooler: 'breeze-twin-140' }; expect(status({ ...am5, ram: ['ddr5-16-7600', 'ddr5-16-7600'] }, 'cooler-ram')).toBe('warning'); expect(status({ ...am5, ram: ['ddr5-16-5600'] }, 'cooler-ram')).toBe('ok'); });
+});

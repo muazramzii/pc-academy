@@ -8,6 +8,7 @@
 | --- | --- |
 | `ok` | Compatible |
 | `info` | Requires additional information |
+| `unverified` | Not verified, because a maker does not state a limit |
 | `warning` | Compatible with warning |
 | `firmware` | Requires firmware update |
 | `incompatible` | Incompatible |
@@ -21,12 +22,15 @@ The overall verdict is the most serious single result, in the order of this tabl
 | `cpu-socket` | CPU socket and board socket | Incompatible |
 | `cpu-firmware` | Firmware on the board and the version the CPU needs | Firmware update |
 | `ram-generation` | DDR4 or DDR5 on module and board | Incompatible |
+| `ram-capacity` | Total memory and the board's limit | Incompatible, or not verified |
 | `ram-count` | Number of modules and slots | Incompatible |
 | `ram-speed` | Module rating and the board's limit | Warning |
 | `ram-mixed` | Different modules together | Warning |
 | `ram-channel` | One module only | Warning |
 | `board-case` | Board form factor and case mounting points | Incompatible |
 | `gpu-length` | Card length and case limit | Incompatible, or a warning under 15 mm to spare |
+| `gpu-thickness` | Slots the card takes and slots the case has | Incompatible, or not verified |
+| `ram-cooler` | Module height and the room under the cooler fan | Warning, or not verified |
 | `cooler-socket` | Cooler brackets and CPU socket | Incompatible |
 | `cooler-capacity` | Cooler rating and estimated CPU peak | Warning |
 | `cooler-height` | Air cooler height and case limit | Incompatible |

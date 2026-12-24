@@ -20,8 +20,13 @@ export default defineConfig({
     launchOptions: { args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
   projects: [
-    { name: 'desktop', use: desktop },
-    { name: 'mobile', testMatch: /layout\.spec\.ts/, use: { ...devices['Pixel 7'], channel } },
+    { name: 'desktop', testIgnore: /mobile\.spec\.ts/, use: desktop },
+    // The interface without 3D in other browser engines. "npx playwright install firefox webkit" adds them. CI runs these.
+    ...(process.env.PW_ENGINES ? [
+      { name: 'firefox', testMatch: /(site|learn|progress|access)\.spec\.ts/, use: { ...devices['Desktop Firefox'], launchOptions: {} } },
+      { name: 'webkit', testMatch: /(site|learn|progress|access)\.spec\.ts/, use: { ...devices['Desktop Safari'], launchOptions: {} } },
+    ] : []),
+    { name: 'mobile', testMatch: /(layout|mobile)\.spec\.ts/, use: { ...devices['Pixel 7'], channel } },
   ],
   // PW_BASE_URL tests a site that is already online instead of a local server.
   webServer: process.env.PW_BASE_URL ? undefined : { command: 'node scripts/start.mjs', port: PORT, env: { PORT: String(PORT), HOSTNAME: '127.0.0.1' }, reuseExistingServer: !process.env.CI, timeout: 60_000 },

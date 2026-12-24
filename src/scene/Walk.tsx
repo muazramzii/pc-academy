@@ -2,6 +2,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { wake } from './pulse';
 
 /** First-person inspection. Drag to look around, W A S D or the arrow keys to move, Q and E for height. */
 export function Walk() {
@@ -13,7 +14,7 @@ export function Walk() {
     const dir = camera.getWorldDirection(new THREE.Vector3());
     c.minDistance = 0.01; c.rotateSpeed = -0.35; c.enableZoom = false; c.enablePan = false;
     c.target.copy(camera.position).addScaledVector(dir, 0.05); c.update();
-    const down = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest('input,select,textarea')) return; const k = e.key.toLowerCase(); if ('wasdqe'.includes(k) || k.startsWith('arrow')) { keys.current.add(k); if (k.startsWith('arrow')) e.preventDefault(); } };
+    const down = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest('input,select,textarea')) return; const k = e.key.toLowerCase(); if ('wasdqe'.includes(k) || k.startsWith('arrow')) { keys.current.add(k); wake(300); if (k.startsWith('arrow')) e.preventDefault(); } };
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     const held = keys.current;
@@ -23,8 +24,8 @@ export function Walk() {
       c.target.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 4); c.update();
     };
   }, [camera, controls]);
-  useFrame((_, dt) => {
-    const k = keys.current; if (!k.size || !controls) return;
+  useFrame(({ invalidate }, dt) => {
+    const k = keys.current; if (!k.size || !controls) return; invalidate();
     const f = camera.getWorldDirection(new THREE.Vector3()); const r = new THREE.Vector3().crossVectors(f, camera.up).normalize(); const v = new THREE.Vector3();
     if (k.has('w') || k.has('arrowup')) v.add(f); if (k.has('s') || k.has('arrowdown')) v.sub(f);
     if (k.has('d') || k.has('arrowright')) v.add(r); if (k.has('a') || k.has('arrowleft')) v.sub(r);

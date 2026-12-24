@@ -21,7 +21,7 @@ Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` and `npm ru
 
 ## Common changes
 
-- A part: `src/data/hardware.ts`
+- A part: `src/data/hardware.ts`, then `npx vitest run tests/unit/catalog.test.ts -u` for the catalogue and `node scripts/thumbs.mjs <id>` for its picture
 - A fault: add its id to `FaultId`, detect it in `diagnose`, explain it in `src/data/faults.ts`, inject it in `inject.ts`
 - A mission: `src/data/missions.ts`. A test solves every mission with every possible cause
 - A lesson: `src/data/lessons`

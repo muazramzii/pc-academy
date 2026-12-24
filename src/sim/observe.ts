@@ -27,7 +27,7 @@ export function slotChoices(b: BuildConfiguration, slot: SlotId): Choice[] {
       add('paste-little', t('Apply a tiny dot of paste', 'Sapu sedikit sahaja pes'), { type: 'paste', amount: 'little' });
       add('paste-good', t('Apply a pea-sized dot of paste', 'Sapu pes sebesar kacang pis'), { type: 'paste', amount: 'good' });
       add('paste-excess', t('Cover the whole CPU in paste', 'Sapu pes di seluruh CPU'), { type: 'paste', amount: 'excess' });
-    } else add('paste-none', t('Clean the paste off', 'Bersihkan pes'), { type: 'paste', amount: 'none' });
+    }
   }
   if (slot === 'cooler' && !it && b.coolerFilm) add('film', t('Peel off the protective film', 'Tanggalkan filem pelindung'), { type: 'film' });
   if (slot === 'case' && it) {
@@ -38,6 +38,8 @@ export function slotChoices(b: BuildConfiguration, slot: SlotId): Choice[] {
     }
     if (!b.ioShield) add('io', t('Clip in the I/O shield', 'Pasang pelindung I/O'), { type: 'ioShield' });
     if (!b.slotCoversOpen) add('covers', t('Remove two slot covers', 'Tanggalkan dua penutup slot'), { type: 'slotCovers' });
+    if (b.boardInCase && b.usb === 'none') add('usb-installer', t('Plug a system installer stick into a rear port', 'Palam pemacu USB pemasang sistem ke port belakang'), { type: 'usb', value: 'installer' });
+    if (b.boardInCase) add('usb', b.usb === 'none' ? t('Plug a USB stick with files into a rear port', 'Palam pemacu USB berisi fail ke port belakang') : t('Unplug the USB stick', 'Cabut pemacu USB'), { type: 'usb', value: b.usb === 'none' ? 'data' : 'none' });
     add('panel', b.sidePanel ? t('Take the side panel off', 'Tanggalkan panel sisi') : t('Close the side panel', 'Tutup panel sisi'), { type: 'sidePanel', on: !b.sidePanel });
     if (b.hidden.includes('dust')) add('clean', t('Clean the filters and heatsinks', 'Bersihkan penapis dan sink haba'), { type: 'clean' });
   }
@@ -140,7 +142,9 @@ export function observe(b: BuildConfiguration, sel: { slot?: SlotId; cable?: Cab
     case 'cooler': {
       if (!it.secured) return t('The cooler wobbles when you touch it. Its screws are loose.', 'Penyejuk bergoyang apabila disentuh. Skrunya longgar.');
       const paste = effectivePaste(b);
+      if (b.unevenPressure) return t('The screws are tight, but there is a gap under one side of the base.', 'Skru ketat, tetapi ada ruang di bawah satu sisi tapaknya.');
       if (b.coolerFilm) return t('The cooler is tight. A strip of clear plastic sticks out from under the base.', 'Penyejuk ketat. Jalur plastik jernih terkeluar dari bawah tapaknya.');
+      if (paste === 'uneven') return t('The cooler is tight. Paste shows along one edge only.', 'Penyejuk ketat. Pes hanya kelihatan di satu tepi.');
       if (paste === 'excess') return t('The cooler is tight. Grey paste has squeezed out around the socket.', 'Penyejuk ketat. Pes kelabu terkeluar di sekeliling soket.');
       return t('The cooler is tight and level.', 'Penyejuk ketat dan rata.');
     }
