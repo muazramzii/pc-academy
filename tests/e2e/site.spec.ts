@@ -62,11 +62,13 @@ test('progress can be saved to a file, erased and restored', async ({ page }) =>
   for (let i = 0; i < 10; i++) { await page.locator('[data-question] [data-option]').first().click(); await page.getByTestId('next-question').click(); }
   await expect(page.getByTestId('quiz-result')).toBeVisible();
   await page.goto('/progress');
+  // Stored progress arrives just after the page is drawn.
+  await expect(page.getByTestId('xp')).toHaveText(/^[1-9]\d* XP/);
   const before = await page.getByTestId('xp').innerText();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save to a file' }).click()]);
   const path = await file.path();
   await page.getByRole('button', { name: 'Erase my progress' }).click(); await page.getByTestId('erase').click();
-  await expect(page.getByTestId('xp')).toContainText('0 XP');
+  await expect(page.getByTestId('xp')).toHaveText(/^0 XP/);
   await page.getByLabel('Progress file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
   await expect(page.getByText('This is not a PC Academy progress file')).toBeVisible();
   await page.getByLabel('Progress file').setInputFiles(path);
