@@ -44,9 +44,14 @@ export const noRun: RunState = { outcome: null, goodBoots: 0, settled: false };
 export const taskDone = (t: Task, b: BuildConfiguration, run: RunState, answered: string[]) =>
   answered.includes(t.id) || (!t.ask && !!t.done?.(b, run));
 
+/** False for a step the build no longer needs: a part that is already there, or routing a cable that is not in use. */
+export const isNeeded = (b: BuildConfiguration, a: Action) =>
+  a.type === 'install' ? b.slots[a.slot]?.id !== a.id : a.type === 'route' ? !a.on || b.cables[a.cable] === 'on' : true;
+
 /** Applies a list of actions, switching the power supply off first when an action needs it. */
 export function applyAll(b: BuildConfiguration, actions: Action[]): BuildConfiguration {
   return actions.reduce((n, a) => {
+    if (!isNeeded(n, a)) return n;
     let r = applyAction(n, a, { powered: false, strict: true });
     if (r.code === 'live' && isLive(n)) r = applyAction(applyAction(n, { type: 'psuSwitch', on: false }, { powered: false, strict: true }).build, a, { powered: false, strict: true });
     return r.ok ? r.build : n;

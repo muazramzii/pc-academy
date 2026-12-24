@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { getStage, stages } from '@/data/stages';
 import { assemblyGraph } from '@/sim/assembly';
-import { applyAll, prerequisites, solveStage, taskDone, type Stage } from '@/sim/guide';
+import { applyAll, prerequisites, solveStage, taskDone, type Stage, isNeeded } from '@/sim/guide';
 import { checkCompatibility, partsFromBuild } from '@/sim/compat';
 import { useGuide } from '@/store/guide';
 import { useProgress } from '@/store/progress';
@@ -71,6 +71,7 @@ export function Guided() {
       setShow(i); const t = list[i]; W.getState().look(t.at ?? null, placeOf(t)); await wait(pace);
       for (const a of t.solve!) {
         if (stop.current) break;
+        if (!isNeeded(b, a)) continue;
         if (a.type === 'install') {
           W.getState().pickUp(a.id); W.getState().look({ slot: a.slot }, a.place); await wait(pace);
           while (W.getState().held && W.getState().held!.turns !== 0 && !stop.current) { W.getState().rotate(); await wait(420); }

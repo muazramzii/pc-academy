@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { getPart } from '@/data/hardware';
 import { FRONT_PINS } from '@/sim/assembly';
-import { taskDone, type RunState, type Task } from '@/sim/guide';
+import { taskDone, type RunState, type Task, isNeeded } from '@/sim/guide';
 import { cableChoices, slotChoices } from '@/sim/observe';
 import { useLang } from '@/store/settings';
 import { isSettled, useWorkshop } from '@/store/workshop';
@@ -43,7 +43,7 @@ function Controls({ task, onAnswer }: { task: Task; onAnswer: (id: string) => vo
   const s = useWorkshop(); const { x, l } = useLang(); const b = s.build;
   if (task.ask) return <Ask key={task.id} task={task} onRight={() => onAnswer(task.id)} />;
   if (task.power) return s.running ? <PowerButton wide /> : <div className="space-y-2"><PowerButton wide />{b.slots.psu && !b.psuSwitch && <button type="button" className="btn w-full" onClick={() => s.act({ type: 'psuSwitch', on: true })}>{x('Switch the power supply on', 'Hidupkan suis bekalan kuasa')}</button>}</div>;
-  if (task.button) return <button type="button" className="btn btn-primary w-full" data-act="do" onClick={() => { for (const a of task.solve ?? []) if ((a.type !== 'route' || useWorkshop.getState().build.cables[a.cable] === 'on') && !s.act(a).ok) break; }}>{l(task.button)}</button>;
+  if (task.button) return <button type="button" className="btn btn-primary w-full" data-act="do" onClick={() => { for (const a of task.solve ?? []) if (isNeeded(useWorkshop.getState().build, a) && !s.act(a).ok) break; }}>{l(task.button)}</button>;
   if (task.part && !(task.at?.slot && b.slots[task.at.slot])) {
     const held = s.held?.id === task.part; const p = getPart(task.part);
     return held
@@ -77,7 +77,7 @@ export function TaskList({ tasks, answered, onAnswer, assist = true }: { tasks: 
             <div className="mt-2.5 space-y-3">
               {t.help && <p className="text-sm text-muted">{l(t.help)}</p>}
               <Controls task={t} onAnswer={onAnswer} />
-              {assist && !t.ask && !t.power && !!t.solve?.length && !t.button && <button type="button" className="link text-sm" data-act="assist" onClick={() => { s.drop(); for (const a of t.solve!) s.act(a); }}>{x('Do this step for me', 'Buat langkah ini untuk saya')}</button>}
+              {assist && !t.ask && !t.power && !!t.solve?.length && !t.button && <button type="button" className="link text-sm" data-act="assist" onClick={() => { s.drop(); for (const a of t.solve!) if (isNeeded(useWorkshop.getState().build, a)) s.act(a); }}>{x('Do this step for me', 'Buat langkah ini untuk saya')}</button>}
             </div>
           )}
         </li>
