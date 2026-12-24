@@ -81,6 +81,7 @@ export function HeldBar({ inline }: { inline?: boolean }) {
         </> : valid.slice(0, 4).map((slot, i) => <button key={slot} type="button" className={`btn btn-sm ${i === (p.category === 'ram' ? Math.max(0, valid.findIndex((v) => v === 'dimm2' || v === 'dimm4')) : 0) ? 'btn-primary' : ''}`} onClick={() => s.place(slot)}>{x('Install in', 'Pasang di')} {l(getAttachment(slot).label)}</button>)}
         {!onBench && !valid.length && <button type="button" className="btn btn-sm" onClick={() => { const slot = invalid[0] ?? null; if (slot) s.place(slot); else s.say({ en: 'There is no free place for this part yet. Install what it attaches to first, or remove the part that is in its place.', ms: 'Belum ada tempat kosong untuk bahagian ini. Pasang tempat sambungannya dahulu, atau tanggalkan bahagian di tempatnya.' }, 'warn'); }}>{x('Why can’t it be installed?', 'Mengapa tidak boleh dipasang?')}</button>}
         <button type="button" className="btn btn-sm btn-quiet" onClick={s.drop}>{x('Put it back', 'Letak semula')}</button>
+        {!inline && <p className="hidden w-full text-xs text-muted pointer-coarse:block">{x('One finger moves the part. Two fingers move the view.', 'Satu jari menggerakkan bahagian. Dua jari menggerakkan pandangan.')}</p>}
       </div>
     </div>
   );

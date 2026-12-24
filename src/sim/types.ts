@@ -454,6 +454,10 @@ export interface UserProgress {
   /** One-off things done, such as opening the BIOS or finishing a lab. */
   marks: string[];
   demo: { score: number } | null;
+  /** Share of right first answers per lesson, 0 to 100. */
+  quiz: Record<string, number>;
+  /** Learning paths finished, with the date as YYYY-MM-DD. */
+  finished: Record<string, string>;
   boots: number;
   repairs: number;
   safetyViolations: number;

@@ -1,7 +1,8 @@
 'use client';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { L, Lang } from '@/sim/types';
+import { guarded } from './storage';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 /** Rooms around the workbench. They change the look only. */
@@ -20,7 +21,10 @@ interface Settings {
   lamp: number;
   /** Speed of camera movement by hand, 0.4 to 2. */
   sensitivity: number;
+  /** Master volume. The two below scale with it. */
   volume: number;
+  effects: number;
+  ambient: number;
   muted: boolean;
   captions: boolean;
   motion: 'system' | 'reduced' | 'full';
@@ -33,14 +37,28 @@ interface Settings {
   set: (patch: Partial<Omit<Settings, 'set'>>) => void;
 }
 
+type Values = Omit<Settings, 'set'>;
+const DEFAULTS: Values = {
+  lang: 'en', theme: 'dark', quality: 'auto', rgb: 'white', place: 'lab', lamp: 0.5, sensitivity: 1, volume: 0.6, effects: 1, ambient: 0.7, muted: false, captions: true, motion: 'system',
+  textScale: 1, highContrast: false, flat: false, advanced: false, ghosts: true,
+};
+const CHOICES: { [K in keyof Values]?: readonly Values[K][] } = {
+  lang: ['en', 'ms'], theme: ['dark', 'light'], quality: ['auto', 'low', 'medium', 'high', 'ultra'], rgb: ['off', 'white', 'spectrum'], place: ['lab', 'home', 'repair'], motion: ['system', 'reduced', 'full'], textScale: [0.9, 1, 1.15, 1.3],
+};
+/** Reads stored settings of any version. A missing or impossible value falls back to its default. */
+export function readSettings(raw: unknown): Values {
+  const out = { ...DEFAULTS } as Record<string, unknown>; if (!raw || typeof raw !== 'object') return DEFAULTS;
+  for (const [k, d] of Object.entries(DEFAULTS)) {
+    const v = (raw as Record<string, unknown>)[k]; const list = CHOICES[k as keyof Values] as readonly unknown[] | undefined;
+    if (list ? list.includes(v) : typeof v === typeof d && (typeof v !== 'number' || (Number.isFinite(v) && v >= 0 && v <= 2))) out[k] = v;
+  }
+  return out as unknown as Values;
+}
+
 export const useSettings = create<Settings>()(
   persist(
-    (set) => ({
-      lang: 'en', theme: 'dark', quality: 'auto', rgb: 'white', place: 'lab', lamp: 0.5, sensitivity: 1, volume: 0.6, muted: false, captions: true, motion: 'system',
-      textScale: 1, highContrast: false, flat: false, advanced: false, ghosts: true,
-      set: (patch) => set(patch),
-    }),
-    { name: 'pc-academy-settings', version: 1, skipHydration: true },
+    (set) => ({ ...DEFAULTS, set: (patch) => set(patch) }),
+    { name: 'pc-academy-settings', version: 2, skipHydration: true, storage: createJSONStorage(() => guarded(false)), migrate: (raw) => readSettings(raw) as Settings, merge: (raw, now) => ({ ...now, ...(raw === undefined ? {} : readSettings(raw)) }) },
   ),
 );
 

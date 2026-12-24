@@ -1,15 +1,19 @@
 'use client';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { paths } from '@/data/lessons/paths';
+import { PROGRESS_VERSION, readProgress } from '@/sim/progress';
 import { achievements, earnedAchievements, emptyProgress } from '@/sim/scoring';
 import type { L, UserProgress } from '@/sim/types';
+import { guarded } from './storage';
 
 interface ProgressStore extends UserProgress {
   /** Achievements to announce, oldest first. */
   toasts: { id: string; title: L }[];
   update: (fn: (p: UserProgress) => Partial<UserProgress>) => void;
   mark: (id: string) => void;
-  completeLesson: (id: string) => void;
+  /** `first` is the share of questions answered right at the first try, 0 to 100. */
+  completeLesson: (id: string, first?: number) => void;
   completeStage: (id: string) => void;
   completeMission: (id: string, score: number, hints: number) => void;
   completeJob: (id: string, score: number, hints: number) => void;
@@ -19,6 +23,10 @@ interface ProgressStore extends UserProgress {
   replace: (p: UserProgress) => void;
   resetAll: () => void;
 }
+
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** Adds the date to every path whose lessons are now complete. */
+const finish = (p: Pick<UserProgress, 'lessons' | 'finished'>): Record<string, string> => ({ ...Object.fromEntries(paths.filter((q) => q.topics.every((t) => p.lessons.includes(t.lesson))).map((q) => [q.id, today()])), ...p.finished });
 
 export const useProgress = create<ProgressStore>()(
   persist(
@@ -47,7 +55,11 @@ export const useProgress = create<ProgressStore>()(
         toasts: [],
         update,
         mark: (id) => { if (!get().marks.includes(id)) update((p) => ({ marks: [...p.marks, id] })); },
-        completeLesson: (id) => update((p) => (p.lessons.includes(id) ? {} : { lessons: [...p.lessons, id], xp: p.xp + 40 })),
+        completeLesson: (id, first) => update((p) => {
+          const quiz = first === undefined ? p.quiz : { ...p.quiz, [id]: Math.max(p.quiz[id] ?? 0, Math.round(first)) };
+          if (p.lessons.includes(id)) return { quiz };
+          const lessons = [...p.lessons, id]; return { quiz, lessons, xp: p.xp + 40, finished: finish({ lessons, finished: p.finished }) };
+        }),
         completeStage: (id) => update((p) => (p.stages.includes(id) ? {} : { stages: [...p.stages, id], xp: p.xp + 50 })),
         completeMission: (id, score, hints) => repair('missions', id, score, hints),
         completeJob: (id, score, hints) => repair('career', id, score, hints),
@@ -57,11 +69,16 @@ export const useProgress = create<ProgressStore>()(
         }),
         completeDemo: (score) => update((p) => ({ demo: { score: Math.max(p.demo?.score ?? 0, score) }, xp: p.xp + (p.demo ? 0 : 150) })),
         dismissToast: () => set((s) => ({ toasts: s.toasts.slice(1) })),
-        replace: (p) => set({ ...emptyProgress(), ...p }),
+        replace: (p) => set({ ...emptyProgress(), ...p, finished: finish(p) }),
         resetAll: () => set({ ...emptyProgress(), toasts: [] }),
       };
     },
-    { name: 'pc-academy-progress', version: 1, skipHydration: true, partialize: ({ toasts: _t, ...s }) => s },
+    {
+      name: 'pc-academy-progress', version: PROGRESS_VERSION, skipHydration: true, storage: createJSONStorage(() => guarded(true)), partialize: ({ toasts: _t, ...s }) => s,
+      // Every version is read by the same function, which fills in what an older one did not have.
+      migrate: (raw) => readProgress(raw) as ProgressStore,
+      merge: (raw, now) => { const p = raw === undefined ? emptyProgress() : readProgress(raw); return { ...now, ...p, finished: finish(p) }; },
+    },
   ),
 );
 

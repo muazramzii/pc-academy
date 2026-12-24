@@ -53,7 +53,7 @@ export function LessonPage({ id }: { id: string }) {
   const [tried, setTried] = useState<number[][]>(q.quiz.map(() => []));
   const i = lessons.indexOf(q); const prev = lessons[i - 1]; const next = lessons[i + 1]; const passed = tried.every((t, k) => t.includes(q.quiz[k].answer));
   const all = useProgress((p) => p.lessons); const inPath = paths.find((p) => p.topics.some((t) => t.lesson === id)); const pathDone = inPath?.topics.filter((t) => t.lesson === id || all.includes(t.lesson)).length; const onward = inPath?.topics.find((t) => t.lesson !== id && !all.includes(t.lesson));
-  useEffect(() => { if (passed) useProgress.getState().completeLesson(id); }, [passed, id]);
+  useEffect(() => { if (passed) useProgress.getState().completeLesson(id, (100 * tried.filter((t, k) => t[0] === q.quiz[k].answer).length) / q.quiz.length); }, [passed, id, tried, q]);
   return (
     <article data-lesson={id}>
       <header className="wrap pb-8 pt-10 md:pt-14">

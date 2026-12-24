@@ -5,6 +5,7 @@ import { emptyBuild, isLive } from '@/sim/build';
 import { evaluateBoot } from '@/sim/boot';
 import { readBuild } from '@/sim/migrate';
 import type { BootDevice, BootReport, BuildConfiguration, CableId, FaultId, L, SlotId } from '@/sim/types';
+import { soundOf } from '@/sim/sounds';
 import { play, playBeepCode, startFan, stopFan } from '@/lib/sound';
 import { getPart } from '@/data/hardware';
 import type { ViewId } from '@/scene/views';
@@ -106,11 +107,7 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
       stats, message: { text: r.message, tone: !r.ok ? 'error' : r.code === 'warning' ? 'warn' : 'ok', n: ++counter, live: !r.ok && (r.code === 'powered' || r.code === 'live') },
       ...(r.ok ? { build: r.build, past: [...s.past.slice(-60), s.build], future: [] } : {}),
     });
-    if (r.ok) {
-      play(a.type === 'tighten' ? 'turn' : a.type === 'dab' ? 'click' : a.type === 'secure' ? (a.slot === 'cpu' || a.slot.startsWith('dimm') ? 'snap' : 'screw')
-        : a.type === 'connect' || a.type === 'replaceCable' ? 'snap'
-          : a.type === 'sidePanel' || a.type === 'mount' ? 'panel' : 'click');
-    } else play('error');
+    play(soundOf(a, r));
     if (r.ok && s.running && (a.type === 'disconnect' && a.cable === 'ac' || a.type === 'psuSwitch' && !a.on)) get().shutDown();
     else if (r.ok && s.running && a.type !== 'installOs' && a.type !== 'bios') {
       // Display changes take effect at once. The rest of the report keeps its original result.
@@ -130,10 +127,10 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
     const cat = getPart(id).category;
     const best = valid.find((s) => s === 'dimm2') ?? valid.find((s) => s === 'dimm4') ?? valid[0];
     set({ held: { id, turns: startTurns(id) }, selected: null, focus: { sel: best ? { slot: best } : null, place: cat === 'motherboard' ? (mode === 'demo' ? 'case' : 'bench') : undefined, n: ++counter } });
-    play('click');
+    play('pick');
   },
   drop: () => set({ held: null }),
-  rotate: () => { const h = get().held; if (h) { set({ held: { ...h, turns: (h.turns + 1) % 4 } }); play('click'); } },
+  rotate: () => { const h = get().held; if (h) { set({ held: { ...h, turns: (h.turns + 1) % 4 } }); play('select'); } },
   place: (slot, place) => {
     const { held, act } = get();
     if (!held) return null;
@@ -141,7 +138,7 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
     if (r.ok) set({ held: null, selected: { slot } });
     return r;
   },
-  select: (selected, move = true) => set((s) => ({ selected, message: null, focus: move && selected ? { sel: selected, n: ++counter } : s.focus })),
+  select: (selected, move = true) => { if (selected) play('select'); set((s) => ({ selected, message: null, focus: move && selected ? { sel: selected, n: ++counter } : s.focus })); },
   look: (sel, place) => set({ focus: { sel, place, n: ++counter } }),
   view: (view) => set({ focus: { sel: null, view, n: ++counter } }),
 
@@ -160,7 +157,7 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
     const s = get();
     if (s.running) return null;
     clearTimers();
-    play('button');
+    play('power');
     const attempt = s.attempt + 1;
     const report = evaluateBoot(s.build, { attempt, ...opts });
     const on = !['blocked', 'no-power', 'no-start'].includes(report.outcome);
@@ -175,7 +172,7 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
         if (i === report.events.length - 1) {
           if (report.outcome === 'thermal-shutdown') { stopFan(); play('error'); set({ running: false }); }
           if (report.outcome === 'os') {
-            play('success');
+            play('complete');
             set((x) => ({ goodBoots: x.goodBoots + 1 }));
             useProgress.getState().update((p) => ({ boots: p.boots + 1, xp: p.xp + (p.boots === 0 ? 100 : 0) }));
           } else set({ goodBoots: 0 });

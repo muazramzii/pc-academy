@@ -54,7 +54,17 @@ class Boundary extends Component<{ fallback: ReactNode; children: ReactNode }, {
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-type Controls = THREE.EventDispatcher<{ start: object; change: object }> & { target: THREE.Vector3; update: () => void };
+type Controls = THREE.EventDispatcher<{ start: object; change: object }> & { target: THREE.Vector3; update: () => void; domElement: HTMLElement | null };
+
+/** One finger turns the view, two fingers zoom and move it. While a part is in hand, one finger belongs to the part. */
+const TOUCH = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }; const TOUCH_HELD = { ONE: undefined, TWO: THREE.TOUCH.DOLLY_PAN };
+
+/** A view without controls must not stop a finger from scrolling the page. */
+function FreeScroll() {
+  const controls = useThree((s) => s.controls) as unknown as Controls | null;
+  useEffect(() => { if (controls?.domElement) controls.domElement.style.touchAction = 'pan-y'; });
+  return null;
+}
 
 function Rig({ view, n, adapt }: { view: View; n: number; adapt?: boolean }) {
   const camera = useThree((s) => s.camera); const get = useThree((s) => s.get);
@@ -150,9 +160,11 @@ export interface StageProps {
   transparent?: boolean;
   /** Shows the workbench and its room instead of a plain studio floor. */
   room?: boolean;
+  /** Keeps one-finger drags for the part in hand. */
+  holding?: boolean;
 }
 
-export function Stage({ children, view, viewKey = 0, controls = true, minDistance = 0.9, maxDistance = 18, fallback, label, className, floor = true, onMissed, onReady, fov = 32, transparent, adapt, room }: StageProps) {
+export function Stage({ children, view, viewKey = 0, controls = true, minDistance = 0.9, maxDistance = 18, fallback, label, className, floor = true, onMissed, onReady, fov = 32, transparent, adapt, room, holding }: StageProps) {
   const chosen = useSettings((s) => s.quality); const auto = useAutoQuality((s) => s.level); const theme = useSettings((s) => s.theme); const place = useSettings((s) => s.place); const speed = useSettings((s) => s.sensitivity);
   const { x } = useLang();
   const quality = chosen === 'auto' ? auto : chosen; const p = PRESETS[quality];
@@ -223,8 +235,8 @@ export function Stage({ children, view, viewKey = 0, controls = true, minDistanc
             )}
             {floor && p.contact && <ContactShadows frames={60} position={[0, room ? 0.03 : 0.002, 0]} scale={18} resolution={512} blur={2.2} opacity={0.42} far={3} />}
             <group dispose={null}>{children}</group>
-            <OrbitControls makeDefault enabled={controls} enableDamping dampingFactor={0.09} rotateSpeed={0.9 * speed} zoomSpeed={speed} panSpeed={speed} minDistance={minDistance} maxDistance={maxDistance} maxPolarAngle={floor ? Math.PI * 0.53 : Math.PI} />
-            <Rig view={view} n={viewKey} adapt={adapt} />
+            <OrbitControls makeDefault enabled={controls} touches={holding ? TOUCH_HELD : TOUCH} enableDamping dampingFactor={0.09} rotateSpeed={0.9 * speed} zoomSpeed={speed} panSpeed={speed} minDistance={minDistance} maxDistance={maxDistance} maxPolarAngle={floor ? Math.PI * 0.53 : Math.PI} />
+            <Rig view={view} n={viewKey} adapt={adapt} />{!controls && <FreeScroll />}
             <Pulse /><Adapt change={adjust} />{p.bloom && !transparent && <Bloom />}
             <Ready onReady={() => { setReady(true); onReady?.(); }} onSlow={() => { if (chosen === 'auto') useAutoQuality.setState({ level: 'low' }); setTop(0.6); setScale(0.6); }} />
           </Canvas>

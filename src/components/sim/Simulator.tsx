@@ -22,7 +22,7 @@ export function Simulator({ mode, progress, left, tabs, tab, onTab, exit, hint, 
   hint?: Selection | null; heat?: { cpu: number; gpu: number }; tray?: string[]; toolbar?: boolean; storage?: boolean; leftLabel?: string;
 }) {
   const { x } = useLang(); const s = useWorkshop(); const ready = useHydrated((h) => h.ready);
-  const [settings, setSettings] = useState(false); const [keys, setKeys] = useState(false); const [l, setL] = useState(true); const [r, setR] = useState(true); const [sheet, setSheet] = useState<'left' | 'right'>('right');
+  const [settings, setSettings] = useState(false); const [keys, setKeys] = useState(false); const [l, setL] = useState(true); const [r, setR] = useState(true); const [sheet, setSheet] = useState<'left' | 'right'>('right'); const [size, setSize] = useState<Size>('half'); const held = s.held?.id;
   const save = () => s.say(saveBuild() ? { en: 'Build saved in this browser.', ms: 'Binaan disimpan dalam pelayar ini.' } : { en: 'This browser blocked saving. Check its storage settings.', ms: 'Pelayar ini menyekat penyimpanan. Semak tetapan storannya.' }, 'info');
   const load = () => { const b = loadSavedBuild(); if (b) { s.load(b); s.say({ en: 'Saved build restored.', ms: 'Binaan tersimpan dipulihkan.' }); } else s.say({ en: 'There is no saved build in this browser yet.', ms: 'Belum ada binaan tersimpan dalam pelayar ini.' }, 'warn'); };
 
@@ -49,11 +49,13 @@ export function Simulator({ mode, progress, left, tabs, tab, onTab, exit, hint, 
 
   const wide = useWide();
   useEffect(() => { setSheet('right'); }, [s.focus.n]);
+  // The view gets the room while a part is being placed, and the sheet comes back afterwards.
+  useEffect(() => { setSize(held ? 'low' : 'half'); }, [held]);
   const current = tabs.find((t) => t.id === tab) ?? tabs[0];
   const Panel = <><Tabs label={x('Details', 'Butiran')} tabs={tabs} value={current.id} onChange={onTab} /><div role="tabpanel" className="scroll-thin min-h-0 flex-1 overflow-y-auto">{current.content}</div></>;
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden" data-ready={ready}>
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-panel px-3 md:px-4">
+      <header className="flex h-14 shrink-0 items-center gap-3 max-lg:landscape:h-11 border-b border-line bg-panel px-3 md:px-4">
         <Link href="/" className="rounded-sm" aria-label={x('PC Academy home', 'Laman utama PC Academy')}><Logo /></Link>
         <h1 className="hidden border-l border-line pl-3 text-sm font-semibold tracking-normal text-muted sm:block">{mode}</h1>
         {progress && <div className="ml-2 hidden items-center gap-3 lg:flex"><div role="progressbar" aria-label={progress.label} aria-valuenow={Math.round(progress.value * 100)} aria-valuemin={0} aria-valuemax={100} className="h-1.5 w-32 overflow-hidden rounded-full bg-raised"><div className="h-full bg-accent transition-[width]" style={{ width: `${progress.value * 100}%` }} /></div><span className="text-sm text-muted">{progress.label}</span></div>}
@@ -64,18 +66,23 @@ export function Simulator({ mode, progress, left, tabs, tab, onTab, exit, hint, 
           <Link className="btn btn-sm" href={exit}>{x('Exit', 'Keluar')}</Link>
         </div>
       </header>
-      <div className="flex min-h-0 flex-1 max-lg:flex-col">
+      <div className="flex min-h-0 flex-1 max-lg:portrait:flex-col">
         {wide && left && l && <aside aria-label={leftLabel ?? x('Parts', 'Bahagian')} className="hidden w-64 shrink-0 flex-col border-r border-line bg-panel lg:flex">{left}</aside>}
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col max-lg:min-h-[46dvh]">
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <Viewport hint={hint} heat={heat} tray={tray} className="min-h-0 flex-1" />
           {left && <button type="button" onClick={() => setL(!l)} aria-expanded={l} aria-label={l ? x('Hide the parts panel', 'Sembunyi panel bahagian') : x('Show the parts panel', 'Tunjuk panel bahagian')} className="absolute left-0 top-1/2 z-20 hidden h-14 w-5 -translate-y-1/2 place-items-center rounded-r-sm bg-surface hover:bg-raised lg:grid"><Chevron flip={!l} /></button>}
           <button type="button" onClick={() => setR(!r)} aria-expanded={r} aria-label={r ? x('Hide the details panel', 'Sembunyi panel butiran') : x('Show the details panel', 'Tunjuk panel butiran')} className="absolute right-0 top-1/2 z-20 hidden h-14 w-5 -translate-y-1/2 place-items-center rounded-l-sm bg-surface hover:bg-raised lg:grid"><Chevron flip={r} /></button>
           {toolbar && <Toolbar onInspect={() => onTab(tabs.some((t) => t.id === 'part') ? 'part' : current.id)} />}
         </main>
         {wide && r && <aside aria-label={x('Details', 'Butiran')} className="hidden w-[22.5rem] shrink-0 flex-col border-l border-line bg-panel lg:flex" data-testid="side">{Panel}</aside>}
-        {!wide && <section className="flex min-h-0 flex-1 flex-col border-t border-line bg-panel lg:hidden">
-          {left && <div className="flex gap-1 p-2"><button type="button" aria-pressed={sheet === 'right'} className="btn btn-sm flex-1" onClick={() => setSheet('right')}>{x('Details', 'Butiran')}</button><button type="button" aria-pressed={sheet === 'left'} className="btn btn-sm flex-1" onClick={() => setSheet('left')}>{leftLabel ?? x('Parts', 'Bahagian')}</button></div>}
-          {left && sheet === 'left' ? <div className="flex min-h-0 flex-1 flex-col">{left}</div> : Panel}
+        {!wide && <section aria-label={x('Details and parts', 'Butiran dan bahagian')} data-testid="sheet" data-size={size} className={`flex min-h-0 shrink-0 flex-col border-line bg-panel transition-[height,width] duration-200 portrait:border-t landscape:border-l lg:hidden ${SIZE[size]}`}>
+          <div className="flex shrink-0 gap-1 p-2 landscape:flex-wrap">
+            <button type="button" aria-pressed={size !== 'low' && sheet === 'right'} className="btn btn-sm flex-1" onClick={() => { setSheet('right'); if (size === 'low') setSize('half'); }}>{x('Details', 'Butiran')}</button>
+            {left && <button type="button" aria-pressed={size !== 'low' && sheet === 'left'} className="btn btn-sm flex-1" onClick={() => { setSheet('left'); if (size === 'low') setSize('half'); }}>{leftLabel ?? x('Parts', 'Bahagian')}</button>}
+            <button type="button" className="btn btn-sm btn-quiet px-3" disabled={size === 'tall'} aria-label={x('Make this panel larger', 'Besarkan panel ini')} onClick={() => setSize(size === 'low' ? 'half' : 'tall')}><Chevron turn="rotate-90 landscape:rotate-0" /></button>
+            <button type="button" className="btn btn-sm btn-quiet px-3" disabled={size === 'low'} aria-label={x('Make this panel smaller', 'Kecilkan panel ini')} onClick={() => setSize(size === 'tall' ? 'half' : 'low')}><Chevron turn="-rotate-90 landscape:rotate-180" /></button>
+          </div>
+          {size !== 'low' && (left && sheet === 'left' ? <div className="flex min-h-0 flex-1 flex-col">{left}</div> : Panel)}
         </section>}
       </div>
       <Dialog open={settings} onClose={() => setSettings(false)} title={x('Settings', 'Tetapan')}><SettingsForm /></Dialog>
@@ -86,10 +93,14 @@ export function Simulator({ mode, progress, left, tabs, tab, onTab, exit, hint, 
   );
 }
 
+type Size = 'low' | 'half' | 'tall';
+/** Below the view in portrait, beside it in landscape. */
+const SIZE: Record<Size, string> = { low: 'landscape:w-36', half: 'portrait:h-[42dvh] landscape:w-[21rem]', tall: 'portrait:h-[72dvh] landscape:w-[60%]' };
+
 const LG = '(min-width: 64rem)';
 const useWide = () => useSyncExternalStore((f) => { const m = matchMedia(LG); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => matchMedia(LG).matches, () => true);
 
-const Chevron = ({ flip }: { flip?: boolean }) => <svg viewBox="0 0 12 12" className={`size-3 ${flip ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 2 4 6l4 4" /></svg>;
+const Chevron = ({ flip, turn = '' }: { flip?: boolean; turn?: string }) => <svg viewBox="0 0 12 12" className={`size-3 ${flip ? 'rotate-180' : ''} ${turn}`} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M8 2 4 6l4 4" /></svg>;
 
 /** Tools act on the current selection or on the part in hand. */
 export function Toolbar({ onInspect }: { onInspect: () => void }) {

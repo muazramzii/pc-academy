@@ -79,6 +79,17 @@
   .scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 }
 
+/* Fingers need more room than a mouse pointer. */
+@media (pointer: coarse) { .btn-sm { min-height: 2.5rem; } }
+
+/* Only the open certificate goes to the printer, on one landscape page. */
+.print-sheet { display: none; }
+@page { size: A4 landscape; margin: 0; }
+@media print {
+  body:has(> .print-sheet) > *:not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; width: 100vw; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
 [data-motion='reduced'] *, [data-motion='reduced'] *::before, [data-motion='reduced'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion='full']) *, html:not([data-motion='full']) *::before, html:not([data-motion='full']) *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
