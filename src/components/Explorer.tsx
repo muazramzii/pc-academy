@@ -1,10 +1,10 @@
 'use client';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { hotspots, kindOf, kinds, type Field } from '@/data/explorer';
 import { allHardware, findPart, getPart } from '@/data/hardware';
+import { relatedCases, WITHOUT } from '@/data/related';
 import type { HardwareComponent } from '@/sim/types';
 import { boardLayout } from '@/scene/layout';
 import { useHydrated, useLang, useSettings } from '@/store/settings';
@@ -22,15 +22,17 @@ const rivals = (id: string) => { const c = getPart(id).category; return allHardw
 const tierText = (p: HardwareComponent, x: (en: string, ms: string) => string) => `${{ entry: x('Entry level', 'Tahap permulaan'), mid: x('Mid-range', 'Tahap pertengahan'), high: x('High end', 'Tahap tinggi') }[p.tier]}, ${p.year}`;
 
 export function Explorer() {
-  const { x, l } = useLang(); const ready = useHydrated((s) => s.ready); const advanced = useSettings((s) => s.advanced); const setSettings = useSettings((s) => s.set);
-  const params = useSearchParams(); const router = useRouter();
-  const asked = params.get('part') ?? ''; const kind = kinds.find((k) => k.id === asked) ?? kindOf(asked) ?? kinds[0];
+  const { x, l } = useLang(); const hydrated = useHydrated((s) => s.ready); const advanced = useSettings((s) => s.advanced); const setSettings = useSettings((s) => s.set);
+  const [asked, setAsked] = useState(''); const [linked, setLinked] = useState(false);
+  useEffect(() => { const read = () => setAsked(new URLSearchParams(location.search).get('part') ?? ''); read(); setLinked(true); window.addEventListener('popstate', read); return () => window.removeEventListener('popstate', read); }, []);
+  const kind = kinds.find((k) => k.id === asked) ?? kindOf(asked) ?? kinds[0];
   const id = kind.parts.includes(asked) ? asked : kind.parts[0]; const part = getPart(id);
   const [mode, setMode] = useState<Mode>('inspect'); const [explode, setExplode] = useState(0); const [see, setSee] = useState(false); const [spin, setSpin] = useState(false);
   const [spot, setSpot] = useState<string | null>(null); const [reset, setReset] = useState(0); const [at, setAt] = useState(0); const [playing, setPlaying] = useState(false); const [other, setOther] = useState<string>('');
+  const ready = hydrated && linked; const cases = relatedCases(part.category); const without = WITHOUT[part.category];
   const options = rivals(id); const rival = options.some((o) => o.id === other) ? other : options.find((o) => kind.parts.includes(o.id))?.id ?? options[0]?.id ?? '';
   const spots = useMemo(() => hotspots(part, (b) => boardLayout(findPart(b, 'motherboard')!) as never), [part]);
-  const go = (next: string) => { setExplode(0); setSee(false); setSpot(null); setAt(0); setPlaying(false); router.replace(`/explorer?part=${next}`, { scroll: false }); };
+  const go = (next: string) => { setExplode(0); setSee(false); setSpot(null); setAt(0); setPlaying(false); setAsked(next); window.history.replaceState(null, '', `/explorer?part=${next}`); };
   const pick = (s: string | null) => { setSpot(s); const h = spots.find((q) => q.id === s); if (h?.inside) { setSee(part.category !== 'motherboard'); if (explode < 0.3 && part.category !== 'case') setExplode(0.7); } };
   useEffect(() => {
     if (!playing) return;
@@ -106,10 +108,11 @@ export function Explorer() {
         <div className="mt-14 grid gap-x-12 gap-y-10 lg:grid-cols-3">
           {GROUPS.map((g) => (
             <section key={g.t}><h2 className="text-xl">{g.t}</h2>
-              <dl className="mt-4 space-y-4">{g.f.map((f) => <div key={f} data-field={f}><dt className="text-sm font-semibold">{LABEL[f]}</dt><dd className="mt-0.5 text-muted">{l(kind.text[f])}</dd></div>)}</dl>
+              <dl className="mt-4 space-y-4">{g.f.map((f) => <div key={f} data-field={f}><dt className="text-sm font-semibold">{LABEL[f]}</dt><dd className="mt-0.5 text-muted">{l(kind.text[f])}{f === 'missing' && without && <> <Link href={`/bios?fault=${without}`} className="link" data-testid="without">{x('See it happen', 'Lihat ia berlaku')}</Link></>}</dd></div>)}</dl>
             </section>
           ))}
         </div>
+        {cases.length > 0 && <section className="mt-14" data-testid="related"><h2 className="text-xl">{x('Repair cases with this part', 'Kes pembaikan dengan bahagian ini')}</h2><ul className="mt-4 grid gap-x-12 border-t border-line sm:grid-cols-2">{cases.map((c) => <li key={c.href} className="border-b border-line"><Link href={c.href} className="group block py-3.5"><span className="font-semibold group-hover:underline">{l(c.title)}</span><span className="mt-0.5 block text-sm text-muted">{l(c.quote)}</span></Link></li>)}</ul></section>}
         <div className="mt-12 grid gap-8 border-t border-line pt-8 lg:grid-cols-[1fr_auto] lg:items-end">
           <div className="max-w-2xl"><Toggle checked={advanced} onChange={(v) => setSettings({ advanced: v })} label={x('Show technical details', 'Tunjuk butiran teknikal')} />{advanced && <p data-testid="advanced" className="mt-1">{l(kind.advanced)}</p>}</div>
           <Link href={`/academy/${kind.lesson}`} className="btn btn-primary">{x('Open the lesson', 'Buka pelajaran')}</Link>

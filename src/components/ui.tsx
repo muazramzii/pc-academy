@@ -19,11 +19,12 @@ export function Mark({ tone, className = '' }: { tone: Tone; className?: string 
   );
 }
 
-export const compatTone: Record<CompatStatus, Tone> = { ok: 'ok', warning: 'warn', firmware: 'warn', info: 'info', incompatible: 'err' };
+export const compatTone: Record<CompatStatus, Tone> = { ok: 'ok', warning: 'warn', firmware: 'warn', info: 'muted', unverified: 'info', incompatible: 'err' };
 export function useCompatLabel() {
   const { x } = useLang();
   return (s: CompatStatus) => ({
     ok: x('Compatible', 'Serasi'), warning: x('Compatible with a warning', 'Serasi dengan amaran'), firmware: x('Needs a firmware update', 'Perlu kemas kini perisian tegar'),
+    unverified: x('Unverified', 'Belum disahkan'),
     info: x('Needs more information', 'Perlu maklumat lanjut'), incompatible: x('Incompatible', 'Tidak serasi'),
   }[s]);
 }

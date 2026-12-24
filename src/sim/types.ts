@@ -71,6 +71,8 @@ export interface Motherboard extends Base {
   dimms: 2 | 4;
   m2: M2Slot[];
   sataPorts: number;
+  /** Most memory the board accepts. Left out when the maker does not state it. */
+  maxRamGb?: number;
   eps: 1 | 2;
   pcie: { gen: number; lanes: number }[];
   shipsWithFirmware: number;
@@ -134,6 +136,8 @@ export interface Cooler extends Base {
   /** Two fin stacks with a fan between them. */
   twin?: boolean;
   ratedW: number;
+  /** Tallest memory module that fits under an overhanging fan. Left out when the maker does not state it. */
+  ramClearanceMm?: number;
   preAppliedPaste: boolean;
 }
 
@@ -141,6 +145,8 @@ export interface Case extends Base {
   category: 'case';
   boards: BoardSize[];
   maxGpuMm: number;
+  /** Thickest card in slots. Left out when the maker does not state it. */
+  maxGpuSlots?: number;
   maxCoolerMm: number;
   psu: PsuSize[];
   maxPsuMm: number;
@@ -287,7 +293,7 @@ export interface HardwareConnection {
 
 // ---------- Engines ----------
 
-export type CompatStatus = 'ok' | 'warning' | 'firmware' | 'info' | 'incompatible';
+export type CompatStatus = 'ok' | 'warning' | 'firmware' | 'info' | 'incompatible' | 'unverified';
 
 export interface CompatibilityResult {
   rule: string;
@@ -383,7 +389,7 @@ export interface BootReport {
   detected: DetectedHardware;
 }
 
-export type WorkloadId = 'idle' | 'web' | 'gaming' | 'render' | 'multitask' | 'cpuStress' | 'gpuStress';
+export type WorkloadId = 'idle' | 'web' | 'office' | 'code' | 'gaming' | 'render' | 'render3d' | 'multitask' | 'ai' | 'cpuStress' | 'gpuStress';
 
 export interface ThermalState {
   cpuC: number;

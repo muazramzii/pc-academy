@@ -1,7 +1,7 @@
 import { test as base } from '@playwright/test';
 import { expect, prefs, test } from './helpers';
 
-const PAGES: [string, RegExp][] = [['/', /Build\. Learn\. Diagnose\./], ['/explorer', /./], ['/academy', /Academy|Learn/], ['/compatibility', /Compatibility/], ['/troubleshoot', /Troubleshooting/], ['/performance', /Performance/], ['/bios', /BIOS/], ['/challenges', /Challenge/], ['/achievements', /Achievements/], ['/progress', /progress/i], ['/glossary', /glossary/i], ['/settings', /Settings/], ['/about', /About/], ['/demo', /demo/i], ['/build', /build/i], ['/workshop', /workshop|build/i]];
+const PAGES: [string, RegExp][] = [['/', /Build\. Learn\. Diagnose\./], ['/explorer', /./], ['/academy', /Academy|Learn/], ['/compatibility', /Compatibility/], ['/budget', /budget/i], ['/troubleshoot', /Troubleshooting/], ['/performance', /Performance/], ['/bios', /BIOS/], ['/challenges', /Challenge/], ['/achievements', /Achievements/], ['/progress', /progress/i], ['/glossary', /glossary/i], ['/settings', /Settings/], ['/about', /About/], ['/demo', /demo/i], ['/build', /build/i], ['/workshop', /workshop|build/i]];
 
 for (const [path, title] of PAGES) test(`${path} opens with one heading and no errors`, async ({ page }) => {
   await prefs(page, { flat: true });

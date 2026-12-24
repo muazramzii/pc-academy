@@ -3,7 +3,7 @@ import { expect, prefs, test } from './helpers';
 const GROUPS = {
   reading: ['/', '/academy', '/academy/air-cooling', '/glossary', '/about', '/settings'],
   results: ['/progress', '/achievements', '/challenges', '/challenges/list-1', '/troubleshoot'],
-  labs: ['/compatibility', '/performance', '/bios', '/explorer'],
+  labs: ['/compatibility', '/budget', '/performance', '/bios', '/explorer'],
   simulator: ['/demo', '/workshop', '/build', '/challenges/tidy-cables', '/troubleshoot/silent-computer'],
 };
 

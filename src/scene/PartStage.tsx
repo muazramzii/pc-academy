@@ -5,9 +5,8 @@ import * as THREE from 'three';
 import { getPart } from '@/data/hardware';
 import { hotspots, type Hotspot } from '@/data/explorer';
 import { labDefault, normalise, labBuild } from '@/sim/lab';
-import type { BuildConfiguration, SlotId } from '@/sim/types';
+import type { BuildConfiguration, Category, SlotId } from '@/sim/types';
 import { prefersReducedMotion, useLang } from '@/store/settings';
-import { M } from './gfx';
 import { boardLayout, boardMatrix, focusView, slotPose, type V3, type View } from './layout';
 import { BoardModel, CaseModel, Fan, PartModel } from './models';
 import { Stage } from './Stage';
@@ -31,32 +30,30 @@ const poseOf = (id: string): THREE.Quaternion => {
   return k === 'gpu' || k === 'cooler' ? new THREE.Quaternion().setFromEuler(new THREE.Euler(k === 'gpu' ? 0.12 : 0.2, k === 'gpu' ? 0.3 : -0.75, 0)).multiply(q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0))) : q.setFromEuler(new THREE.Euler(...e));
 };
 
-/** Layers that turn transparent, so that the parts below them become visible. */
-const shells = (id: string): THREE.Material[] => {
-  switch (getPart(id).category) {
-    case 'cpu': return [M.nickel];
-    case 'ram': return [M.aluDark, M.grey, M.alu];
-    case 'gpu': return [M.plastic, M.aluDark, M.blade];
-    case 'storage': return [M.aluDark, M.steelLight, ...(id === 'hdd-4tb' ? [M.alu] : [])];
-    case 'psu': return [M.steel, M.steelLight, M.mesh];
-    case 'cooler': return [M.plastic, M.blade, M.bladeLight, M.fin];
-    case 'case': return [M.steel, M.steelLight, M.mesh, M.plastic];
-    default: return [M.plastic];
-  }
+/** Names of the materials that form the outer layers of each kind of part. These turn transparent, so that the parts below them show. */
+const SHELL: Partial<Record<Category, RegExp>> = {
+  cpu: /^nickel$|^lm/, ram: /^(ramc|ramacc|lmram)/, gpu: /^(gsh|gtr|gbk|blade|plastic$|lm(?!pin|cont))/, storage: /^(aluD|alu$|lm(?!pin|cont))/, psu: /^(paintsteel|gun|honey|blade|lm(?!pin))/,
+  cooler: /^(plastic|blade|fin$|lm)/, case: /^(?!rubber|brass|nickel|blue|glass)/, motherboard: /^$/,
 };
-const isLabel = (m: THREE.Material) => !!(m as THREE.MeshStandardMaterial).map;
 
 function SeeThrough({ id, on, root }: { id: string; on: boolean; root: RefObject<THREE.Group | null> }) {
+  const { invalidate } = useThree();
   useEffect(() => {
-    if (!on || !root.current) return;
-    const outer = new Set(shells(id)); const found = new Map<THREE.Material, [boolean, number, boolean]>();
-    root.current.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      if (m && !Array.isArray(m) && (outer.has(m) || (isLabel(m) && getPart(id).category !== 'motherboard')) && !found.has(m)) found.set(m, [m.transparent, m.opacity, m.depthWrite]);
-    });
-    found.forEach((_, m) => { m.transparent = true; m.opacity = 0.14; m.depthWrite = false; m.needsUpdate = true; });
-    return () => found.forEach(([t, o, d], m) => { m.transparent = t; m.opacity = o; m.depthWrite = d; m.needsUpdate = true; });
-  }, [id, on, root]);
+    const outer = SHELL[getPart(id).category] ?? /^plastic/; if (!on || !root.current) return;
+    const found = new Map<THREE.Material, [boolean, number, boolean]>(); let raf = 0;
+    // Models join their pieces after the first frame, so look again for a moment.
+    let left = 20;
+    const look = () => {
+      root.current?.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (!m || Array.isArray(m) || found.has(m) || !outer.test(m.name)) return;
+        found.set(m, [m.transparent, m.opacity, m.depthWrite]); m.transparent = true; m.opacity = 0.14; m.depthWrite = false; m.needsUpdate = true;
+      });
+      invalidate(); if (left-- > 0) raf = requestAnimationFrame(look);
+    };
+    look();
+    return () => { cancelAnimationFrame(raf); found.forEach(([t, o, d], m) => { m.transparent = t; m.opacity = o; m.depthWrite = d; m.needsUpdate = true; }); invalidate(); };
+  }, [id, on, root, invalidate]);
   return null;
 }
 
@@ -93,14 +90,14 @@ function Fit({ id, explode, radius, x = 0, scale, onSize, children }: { id: stri
 }
 
 /** Moves the camera close to the chosen point. */
-function Aim({ active, onView }: { active: string | null; onView: (v: View) => void }) {
+function Aim({ active, near, onView }: { active: string | null; /** Distance to the point. Large parts with many small details need a closer look. */ near: number; onView: (v: View) => void }) {
   const scene = useThree((s) => s.scene);
   useEffect(() => {
     if (!active) return;
     const t = setTimeout(() => {
       const o = scene.getObjectByName(`spot-${active}`); if (!o) return;
-      const p = o.getWorldPosition(new THREE.Vector3()); const d = new THREE.Vector3(p.x * 0.6, p.y * 0.6 + 0.4, 0).add(new THREE.Vector3(0, 0, 1.4)).normalize().multiplyScalar(4.2);
-      onView({ pos: p.clone().multiplyScalar(0.7).add(d).toArray() as V3, target: p.clone().multiplyScalar(0.7).toArray() as V3 });
+      const p = o.getWorldPosition(new THREE.Vector3()); const d = new THREE.Vector3(p.x * 0.6, p.y * 0.6 + 0.4, 0).add(new THREE.Vector3(0, 0, 1.4)).normalize().multiplyScalar(near);
+      const to = p.clone().multiplyScalar(near < 4 ? 0.95 : 0.7); onView({ pos: to.clone().add(d).toArray() as V3, target: to.toArray() as V3 });
     }, 320);
     return () => clearTimeout(t);
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -142,13 +139,13 @@ export default function PartStage({ id, other, explode = 0, see = false, spin = 
       <Stage className="absolute inset-0" view={view} viewKey={n} minDistance={1.6} maxDistance={12} floor={false} label={label} fallback={fallback} fov={36} onMissed={() => onPick?.(null)}>
         <group ref={root}>
           <Fit key={id} id={id} explode={explode} radius={1.95} x={other ? -1.55 : 0} scale={shared} onSize={size(id)}>
-            {model(id, speed, explode)}
+            {model(id, speed, see && explode === 0 && getPart(id).category === 'psu' ? 0.001 : explode)}
             {shown.map((h) => <Pin key={h.id} spot={h} explode={explode} tags={tags} />)}
           </Fit>
           {other && <Fit key={`b${other}`} id={other} explode={explode} radius={1.5} x={1.55} scale={shared} onSize={size(other)}>{model(other, speed, explode)}</Fit>}
         </group>
         <SeeThrough id={id} on={see} root={root} />
-        <Aim active={active} onView={go} />
+        <Aim active={active} near={getPart(id).category === 'motherboard' ? 2.3 : 4.2} onView={go} />
       </Stage>
       {shown.length > 0 && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden">

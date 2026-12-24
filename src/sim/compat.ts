@@ -37,7 +37,7 @@ export function estimatePeakWatts(p: PartsList): number {
   return Math.round(cpu + gpu + base + p.ram.length * 4 + p.storage.length * 7 + p.fans * 3);
 }
 
-const rank: Record<CompatStatus, number> = { ok: 0, info: 1, warning: 2, firmware: 3, incompatible: 4 };
+const rank: Record<CompatStatus, number> = { ok: 0, info: 1, unverified: 2, warning: 3, firmware: 4, incompatible: 5 };
 export const worstStatus = (r: CompatibilityResult[]): CompatStatus =>
   r.reduce<CompatStatus>((w, x) => (rank[x.status] > rank[w] ? x.status : w), 'ok');
 
@@ -86,6 +86,13 @@ export function checkCompatibility(p: PartsList): CompatibilityResult[] {
         { en: `The board has ${mb.dimms} memory slots and you chose ${rams.length} modules.`, ms: `Papan ini mempunyai ${mb.dimms} slot memori dan anda memilih ${rams.length} modul.` });
     }
     if (!wrong) {
+      const gb = rams.reduce((n, r) => n + r.gb, 0);
+      add('ram-capacity', !mb.maxRamGb ? 'unverified' : gb > mb.maxRamGb ? 'incompatible' : 'ok', ['ram', 'motherboard'], { en: 'Memory capacity', ms: 'Kapasiti memori' },
+        !mb.maxRamGb
+          ? { en: `The maker of ${mb.name} does not state a limit. Check the manual before you fit ${gb} GB.`, ms: `Pembuat ${mb.name} tidak menyatakan had. Semak manual sebelum memasang ${gb} GB.` }
+          : gb > mb.maxRamGb
+            ? { en: `You chose ${gb} GB and the board accepts up to ${mb.maxRamGb} GB.`, ms: `Anda memilih ${gb} GB dan papan menerima sehingga ${mb.maxRamGb} GB.` }
+            : { en: `${gb} GB of the ${mb.maxRamGb} GB the board accepts.`, ms: `${gb} GB daripada ${mb.maxRamGb} GB yang diterima papan.` });
       const fast = Math.max(...rams.map((r) => r.mts));
       if (fast > mb.maxMts) {
         add('ram-speed', 'warning', ['ram', 'motherboard'], { en: 'Memory speed', ms: 'Kelajuan memori' },
@@ -116,6 +123,27 @@ export function checkCompatibility(p: PartsList): CompatibilityResult[] {
       gap < 0
         ? { en: `The card is ${gpu.size.l} mm long and the case allows ${box.maxGpuMm} mm.`, ms: `Kad ini ${gpu.size.l} mm panjang dan casis membenarkan ${box.maxGpuMm} mm.` }
         : { en: `${gap} mm to spare (${gpu.size.l} mm card, ${box.maxGpuMm} mm allowed).`, ms: `Baki ${gap} mm (kad ${gpu.size.l} mm, dibenarkan ${box.maxGpuMm} mm).` });
+  }
+
+  if (gpu && box) {
+    const max = box.maxGpuSlots;
+    add('gpu-thickness', max === undefined ? 'unverified' : gpu.slots > max ? 'incompatible' : 'ok', ['gpu', 'case'], { en: 'Graphics card thickness', ms: 'Ketebalan kad grafik' },
+      max === undefined
+        ? { en: `The card takes ${gpu.slots} slots. The maker of ${box.name} does not state how thick a card may be, so measure the space first.`, ms: `Kad ini mengambil ${gpu.slots} slot. Pembuat ${box.name} tidak menyatakan ketebalan kad yang dibenarkan, jadi ukur ruangnya dahulu.` }
+        : gpu.slots > max
+          ? { en: `The card takes ${gpu.slots} slots and the case has room for ${max}.`, ms: `Kad ini mengambil ${gpu.slots} slot dan casis mempunyai ruang untuk ${max}.` }
+          : { en: `The card takes ${gpu.slots} slots and the case has room for ${max}.`, ms: `Kad ini mengambil ${gpu.slots} slot dan casis mempunyai ruang untuk ${max}.` });
+  }
+
+  // Tower coolers can hang over the memory slots.
+  if (cooler?.type === 'tower' && rams.length) {
+    const tall = Math.max(...rams.map((r) => r.size.h)); const max = cooler.ramClearanceMm;
+    add('cooler-ram', max === undefined ? 'unverified' : tall > max ? 'warning' : 'ok', ['cooler', 'ram'], { en: 'Memory under the cooler', ms: 'Memori di bawah penyejuk' },
+      max === undefined
+        ? { en: `The modules are ${tall} mm tall. The maker of ${cooler.name} does not state the room above the memory slots.`, ms: `Modul setinggi ${tall} mm. Pembuat ${cooler.name} tidak menyatakan ruang di atas slot memori.` }
+        : tall > max
+          ? { en: `The modules are ${tall} mm tall and the fan leaves ${max} mm. Raise the front fan or choose lower modules.`, ms: `Modul setinggi ${tall} mm dan kipas meninggalkan ${max} mm. Naikkan kipas hadapan atau pilih modul lebih rendah.` }
+          : { en: `${Math.round(max - tall)} mm to spare above the modules.`, ms: `Baki ${Math.round(max - tall)} mm di atas modul.` });
   }
 
   if (cooler) {
@@ -214,6 +242,11 @@ export function checkCompatibility(p: PartsList): CompatibilityResult[] {
       if (need35 > box.bays35) {
         add('bays', 'incompatible', ['storage', 'case'], { en: 'Drive bays', ms: 'Ruang pemacu' },
           { en: `The case has ${box.bays35} bay(s) for 3.5-inch drives.`, ms: `Casis mempunyai ${box.bays35} ruang untuk pemacu 3.5 inci.` });
+      }
+      const need25 = sata.length - need35; const room25 = box.bays25 + Math.max(0, box.bays35 - need35);
+      if (need35 <= box.bays35 && need25 > room25) {
+        add('bays-25', 'incompatible', ['storage', 'case'], { en: '2.5-inch mounts', ms: 'Tempat 2.5 inci' },
+          { en: `You chose ${need25} drives of 2.5 inches and ${room25} can be mounted.`, ms: `Anda memilih ${need25} pemacu 2.5 inci dan ${room25} boleh dipasang.` });
       }
     }
   }

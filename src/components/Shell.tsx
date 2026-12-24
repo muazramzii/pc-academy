@@ -15,6 +15,7 @@ export const NAV: { id: string; name: L; items: Item[] }[] = [
     { href: '/workshop', name: t('Free build workshop', 'Bengkel binaan bebas'), about: t('Any parts, any order, real consequences', 'Mana-mana bahagian, mana-mana urutan, akibat sebenar') },
     { href: '/os-install', name: t('System installation', 'Pemasangan sistem'), about: t('From an installer stick to a working desktop', 'Dari pemacu USB pemasang ke desktop yang berfungsi') },
     { href: '/compatibility', name: t('Compatibility lab', 'Makmal keserasian'), about: t('Check whether parts work together', 'Semak sama ada bahagian serasi') },
+    { href: '/budget', name: t('PC budget builder', 'Perancang bajet PC'), about: t('Plan a computer in ringgit', 'Rancang komputer dalam ringgit') },
   ] },
   { id: 'diagnose', name: t('Diagnose', 'Diagnosis'), items: [
     { href: '/troubleshoot', name: t('Troubleshooting lab', 'Makmal penyelesaian masalah'), about: t('25 broken computers to repair', '25 komputer rosak untuk dibaiki') },
@@ -24,7 +25,7 @@ export const NAV: { id: string; name: L; items: Item[] }[] = [
     { href: '/performance', name: t('Performance lab', 'Makmal prestasi'), about: t('Heat, power and bottlenecks under load', 'Haba, kuasa dan kekangan semasa beban') },
   ] },
   { id: 'learn', name: t('Learn', 'Belajar'), items: [
-    { href: '/academy', name: t('Learning academy', 'Akademi pembelajaran'), about: t('Eight courses with exercises and quizzes', 'Lapan kursus dengan latihan dan kuiz') },
+    { href: '/academy', name: t('Learning academy', 'Akademi pembelajaran'), about: t('Three paths and ten courses with exercises', 'Tiga laluan dan sepuluh kursus dengan latihan') },
     { href: '/explorer', name: t('Hardware explorer', 'Peneroka perkakasan'), about: t('Turn every part around and take it apart', 'Putar setiap bahagian dan leraikan') },
     { href: '/glossary', name: t('Hardware glossary', 'Glosari perkakasan'), about: t('Short definitions of common terms', 'Takrifan ringkas istilah biasa') },
   ] },

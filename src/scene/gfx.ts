@@ -95,7 +95,7 @@ export function mat(key: string, params: P | (() => P), physical = false): THREE
   if (!m) {
     const p = typeof params === 'function' ? params() : params;
     m = physical ? new THREE.MeshPhysicalMaterial(p) : new THREE.MeshStandardMaterial(p);
-    mats.set(key, m);
+    m.name = key; mats.set(key, m);
   }
   return m as THREE.MeshStandardMaterial;
 }

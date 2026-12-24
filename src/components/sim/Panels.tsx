@@ -124,7 +124,7 @@ export function FrontPanelHeader() {
 /** Live compatibility report for the parts in the build. */
 export function ChecksPanel() {
   const b = useWorkshop((s) => s.build); const { x, l } = useLang(); const label = useCompatLabel();
-  const list = useMemo(() => partsFromBuild(b), [b]); const res = checkCompatibility(list); const order: CompatStatus[] = ['incompatible', 'firmware', 'warning', 'info', 'ok'];
+  const list = useMemo(() => partsFromBuild(b), [b]); const res = checkCompatibility(list); const order: CompatStatus[] = ['incompatible', 'firmware', 'warning', 'unverified', 'info', 'ok'];
   const cs = cableScore(b);
   if (!Object.keys(b.slots).length) return <p className="p-4 text-sm text-muted">{x('Install at least two parts to see how they work together.', 'Pasang sekurang-kurangnya dua bahagian untuk melihat keserasian.')}</p>;
   return (

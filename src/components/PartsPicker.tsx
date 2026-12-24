@@ -10,7 +10,7 @@ type Single = 'cpu' | 'motherboard' | 'cooler' | 'gpu' | 'psu' | 'case';
 const ORDER: (Single | 'ram' | 'storage')[] = ['cpu', 'motherboard', 'cooler', 'ram', 'gpu', 'storage', 'psu', 'case'];
 
 /** Chooses a full parts list. Parts that would clash with the current choices say so before they are picked. */
-export function PartsPicker({ parts, onChange, locked = [], hints = true }: { parts: PartsList; onChange: (p: PartsList) => void; locked?: Category[]; hints?: boolean }) {
+export function PartsPicker({ parts, onChange, locked = [], hints = true, price }: { parts: PartsList; onChange: (p: PartsList) => void; locked?: Category[]; hints?: boolean; /** Price tag beside each name. */ price?: (id: string) => string }) {
   const { x, l } = useLang();
   const clash = (next: PartsList, c: Category) => hints && checkCompatibility(next).some((r) => r.status === 'incompatible' && r.parts.includes(c));
   const with_ = (c: string, id: string): PartsList => (c === 'ram' ? { ...parts, ram: id ? Array(Math.max(1, parts.ram.length || 2)).fill(id) : [] } : c === 'storage' ? { ...parts, storage: id ? [id, ...parts.storage.slice(1)] : [] } : { ...parts, [c]: id || undefined });
@@ -25,7 +25,7 @@ export function PartsPicker({ parts, onChange, locked = [], hints = true }: { pa
               <div className="flex gap-2">
                 <select id={`pick-${c}`} data-pick={c} className="field" value={value ?? ''} disabled={fixed} onChange={(e) => onChange(with_(c, e.target.value))}>
                   <option value="">{c === 'gpu' ? x('None, use integrated graphics', 'Tiada, guna grafik bersepadu') : x('Choose', 'Pilih')}</option>
-                  {byCategory(c).map((o) => <option key={o.id} value={o.id}>{o.name}{clash(with_(c, o.id), c) ? x(' (does not fit)', ' (tidak sepadan)') : ''}</option>)}
+                  {byCategory(c).map((o) => <option key={o.id} value={o.id}>{o.name}{price ? `, ${price(o.id)}` : ''}{clash(with_(c, o.id), c) ? x(' (does not fit)', ' (tidak sepadan)') : ''}</option>)}
                 </select>
                 {c === 'ram' && p && <select aria-label={x('Number of modules', 'Bilangan modul')} className="field w-24" value={parts.ram.length} disabled={fixed} onChange={(e) => onChange({ ...parts, ram: Array(Number(e.target.value)).fill(p.id) })}>{[1, 2, 4].map((n) => <option key={n} value={n}>× {n}</option>)}</select>}
               </div>
@@ -39,7 +39,7 @@ export function PartsPicker({ parts, onChange, locked = [], hints = true }: { pa
   );
 }
 
-const RANK = { incompatible: 0, firmware: 1, warning: 2, info: 3, ok: 4 } as const;
+const RANK = { incompatible: 0, firmware: 1, warning: 2, unverified: 3, info: 4, ok: 5 } as const;
 
 export function CompatResults({ results }: { results: CompatibilityResult[] }) {
   const { x, l } = useLang(); const label = useCompatLabel(); const sorted = [...results].sort((a, b) => RANK[a.status] - RANK[b.status]); const bad = sorted.filter((r) => r.status !== 'ok'); const good = sorted.filter((r) => r.status === 'ok');
