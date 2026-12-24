@@ -441,6 +441,8 @@ export interface UserProgress {
   lessons: string[];
   missions: Record<string, { best: number; hints: number }>;
   challenges: Record<string, number>;
+  /** Repair shop jobs, with the best score of each. */
+  career: Record<string, { best: number; hints: number }>;
   stages: string[];
   achievements: string[];
   /** One-off things done, such as opening the BIOS or finishing a lab. */

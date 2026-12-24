@@ -1,10 +1,10 @@
 import type { FaultId, L, UserProgress } from './types';
 
-export interface MissionRun { hints: number; wrongDiagnoses: number; unsafe: number; mistakes: number }
+export interface MissionRun { hints: number; wrongDiagnoses: number; unsafe: number; mistakes: number; /** Good parts that were replaced anyway. */ swaps?: number }
 
 /** Rewards understanding and safe work. Time never counts. */
 export const missionScore = (r: MissionRun) =>
-  Math.max(20, 100 - r.hints * 10 - r.wrongDiagnoses * 15 - r.unsafe * 10 - r.mistakes * 3);
+  Math.max(20, 100 - r.hints * 10 - r.wrongDiagnoses * 15 - r.unsafe * 10 - r.mistakes * 3 - (r.swaps ?? 0) * 10);
 
 export const buildScore = (r: { mistakes: number; unsafe: number }) => Math.max(20, 100 - r.mistakes * 5 - r.unsafe * 10);
 
@@ -17,7 +17,7 @@ export const levelOf = (xp: number) => {
 };
 
 export const emptyProgress = (): UserProgress => ({
-  xp: 0, lessons: [], missions: {}, challenges: {}, stages: [], achievements: [], marks: [], demo: null,
+  xp: 0, lessons: [], missions: {}, challenges: {}, career: {}, stages: [], achievements: [], marks: [], demo: null,
   boots: 0, repairs: 0, safetyViolations: 0, mistakes: 0, correctActions: 0,
 });
 

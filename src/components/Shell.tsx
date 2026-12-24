@@ -18,6 +18,7 @@ export const NAV: { id: string; name: L; items: Item[] }[] = [
   ] },
   { id: 'diagnose', name: t('Diagnose', 'Diagnosis'), items: [
     { href: '/troubleshoot', name: t('Troubleshooting lab', 'Makmal penyelesaian masalah'), about: t('25 broken computers to repair', '25 komputer rosak untuk dibaiki') },
+    { href: '/career', name: t('Repair shop', 'Kedai pembaikan'), about: t('Work through customer jobs, from trainee to master', 'Selesaikan tugas pelanggan, dari pelatih ke pakar') },
     { href: '/bios', name: t('BIOS and boot simulator', 'Simulator BIOS dan but'), about: t('Follow the start-up sequence step by step', 'Ikuti urutan permulaan langkah demi langkah') },
     { href: '/airflow', name: t('Airflow lab', 'Makmal aliran udara'), about: t('Turn fans and watch the temperatures react', 'Pusingkan kipas dan lihat suhu bertindak balas') },
     { href: '/performance', name: t('Performance lab', 'Makmal prestasi'), about: t('Heat, power and bottlenecks under load', 'Haba, kuasa dan kekangan semasa beban') },

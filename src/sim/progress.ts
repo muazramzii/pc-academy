@@ -16,8 +16,11 @@ export function parseProgress(text: string): UserProgress | null {
   if (p.marks !== undefined) { if (!isIds(p.marks)) return null; out.marks = [...new Set(p.marks)]; }
   if (!isObj(p.challenges) || !Object.values(p.challenges).every((n) => isNum(n) && n <= 100)) return null;
   out.challenges = { ...(p.challenges as Record<string, number>) };
-  if (!isObj(p.missions)) return null;
-  for (const [id, m] of Object.entries(p.missions)) { if (!isObj(m) || !isNum(m.best) || m.best > 100 || !isNum(m.hints)) return null; out.missions[id] = { best: m.best, hints: m.hints }; }
+  for (const k of ['missions', 'career'] as const) {
+    if (k === 'career' && p.career === undefined) continue; // Version 1 files have no repair shop.
+    const v = p[k]; if (!isObj(v)) return null;
+    for (const [id, m] of Object.entries(v)) { if (!isObj(m) || !isNum(m.best) || m.best > 100 || !isNum(m.hints)) return null; out[k][id] = { best: m.best, hints: m.hints }; }
+  }
   if (p.demo !== null) { if (!isObj(p.demo) || !isNum(p.demo.score) || p.demo.score > 100) return null; out.demo = { score: p.demo.score }; }
   return out;
 }
