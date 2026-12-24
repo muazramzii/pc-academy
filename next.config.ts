@@ -1,23 +1,12 @@
 import type { NextConfig } from 'next';
+import securityHeaders from './security-headers.json';
 
-const nextConfig: NextConfig = {
-  output: 'standalone',
-  reactStrictMode: true,
-  poweredByHeader: false,
-  transpilePackages: ['three'],
-  async headers() {
-    return [
-      {
-        source: '/:path*',
-        headers: [
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-        ],
-      },
-    ];
-  },
-};
+const shared: NextConfig = { reactStrictMode: true, poweredByHeader: false, transpilePackages: ['three'] };
+
+// Every page can be built ahead of time, so the site also works as plain files.
+// "npm run build:static" uses that for Cloudflare. "npm run build" makes the Node.js server used by Docker.
+const nextConfig: NextConfig = process.env.STATIC_EXPORT === '1'
+  ? { ...shared, output: 'export' }
+  : { ...shared, output: 'standalone', headers: async () => [{ source: '/:path*', headers: securityHeaders }] };
 
 export default nextConfig;

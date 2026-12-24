@@ -1,6 +1,8 @@
 .git
 .github
 .next
+out
+.wrangler
 node_modules
 coverage
 docs
