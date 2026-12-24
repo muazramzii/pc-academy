@@ -4,11 +4,22 @@ import { persist } from 'zustand/middleware';
 import type { L, Lang } from '@/sim/types';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+/** Rooms around the workbench. They change the look only. */
+export type PlaceId = 'lab' | 'home' | 'repair';
+/** Lighting of fans, memory and graphics cards. */
+export type Lighting = 'off' | 'white' | 'spectrum';
 
 interface Settings {
   lang: Lang;
   theme: 'dark' | 'light';
-  quality: Quality;
+  /** 'auto' picks a level from the measured frame rate. */
+  quality: Quality | 'auto';
+  rgb: Lighting;
+  place: PlaceId;
+  /** Brightness of the task lamp, 0 to 1. */
+  lamp: number;
+  /** Speed of camera movement by hand, 0.4 to 2. */
+  sensitivity: number;
   volume: number;
   muted: boolean;
   captions: boolean;
@@ -25,7 +36,7 @@ interface Settings {
 export const useSettings = create<Settings>()(
   persist(
     (set) => ({
-      lang: 'en', theme: 'dark', quality: 'high', volume: 0.6, muted: false, captions: true, motion: 'system',
+      lang: 'en', theme: 'dark', quality: 'auto', rgb: 'white', place: 'lab', lamp: 0.5, sensitivity: 1, volume: 0.6, muted: false, captions: true, motion: 'system',
       textScale: 1, highContrast: false, flat: false, advanced: false, ghosts: true,
       set: (patch) => set(patch),
     }),

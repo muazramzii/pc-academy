@@ -52,8 +52,9 @@ export function HeroScene({ build: b, explode, turning, panel, on, led, clearanc
   const [apart, setApart] = useState(false);
   const eased = useRef(0);
   const bm = useMemo(() => boardMatrix(b), [b]); const mb = part(b, 'motherboard', 'motherboard')!; const box = part(b, 'case', 'case')!;
-  useFrame((_, dt) => {
+  useFrame(({ invalidate }, dt) => {
     const d = Math.min(dt, 0.05); const calm = prefersReducedMotion();
+    if ((turning && !calm) || Math.abs(eased.current - explode.current) > 0.0005) invalidate();
     eased.current = calm ? Math.round(explode.current) : THREE.MathUtils.damp(eased.current, explode.current, 7, d);
     if (turning && !calm) clock.current += d;
     const goal = turning && !calm ? Math.sin(clock.current * 0.26) * 0.55 - 0.12 : 0;

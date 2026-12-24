@@ -10,9 +10,10 @@ import type { BuildConfiguration, Category, FanSlot, SlotId } from '@/sim/types'
 import { currentEvent, useWorkshop, type Place, type Selection } from '@/store/workshop';
 import { prefersReducedMotion, useLang, useSettings } from '@/store/settings';
 import { Cables, ConnectorTargets } from './Cables';
-import { M, geo } from './gfx';
+import { M, geo, shellMaterials } from './gfx';
 import { boardLayout, boardMatrix, cableTarget, caseLayout, posOf, slotPose, type Pose, type V3 } from './layout';
 import { BoardModel, CaseModel, PartModel, Radiator, type ScreenKind } from './models';
+import { wake } from './pulse';
 
 const mm = (n: number) => n / 100;
 
@@ -59,7 +60,7 @@ const COLOR = { valid: '#34c759', invalid: '#ff453a', partial: '#ffb340', select
 function Ghost({ pose, slot, tone, onClick, fill = true }: { pose: Pose; slot: SlotId; tone: keyof typeof COLOR; onClick?: () => void; fill?: boolean }) {
   const m = useRef<THREE.MeshBasicMaterial>(null);
   const [hover, setHover] = useState(false);
-  useFrame(({ clock }) => { if (m.current) m.current.opacity = (hover ? 0.34 : 0.14) + (prefersReducedMotion() ? 0.05 : 0.05 * Math.sin(clock.elapsedTime * 3.2)); });
+  useFrame(({ clock, invalidate }) => { if (!prefersReducedMotion()) invalidate(); if (m.current) m.current.opacity = (hover ? 0.34 : 0.14) + (prefersReducedMotion() ? 0.05 : 0.05 * Math.sin(clock.elapsedTime * 3.2)); });
   const pad = 0.03; const s = pose.size.map((v) => v + pad) as V3;
   const g = geo(`gh${s.join()}`, () => new THREE.BoxGeometry(...s));
   const e = geo(`ghe${s.join()}`, () => new THREE.EdgesGeometry(new THREE.BoxGeometry(...s)));
@@ -75,7 +76,7 @@ function Ghost({ pose, slot, tone, onClick, fill = true }: { pose: Pose; slot: S
 
 function CableMarker({ build, sel, color }: { build: BuildConfiguration; sel: Selection; color: string }) {
   const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock, camera }) => { ref.current?.quaternion.copy(camera.quaternion); ref.current?.scale.setScalar(prefersReducedMotion() ? 1 : 1 + 0.08 * Math.sin(clock.elapsedTime * 4)); });
+  useFrame(({ clock, camera, invalidate }) => { if (!prefersReducedMotion()) invalidate(); ref.current?.quaternion.copy(camera.quaternion); ref.current?.scale.setScalar(prefersReducedMotion() ? 1 : 1 + 0.08 * Math.sin(clock.elapsedTime * 4)); });
   const t = cableTarget(build, sel.cable!);
   if (!t) return null;
   return <group ref={ref} position={t.pos}><mesh geometry={geo('ringMark', () => new THREE.RingGeometry(0.3, 0.335, 48))} raycast={() => null} renderOrder={10}><meshBasicMaterial color={color} depthTest={false} transparent /></mesh></group>;
@@ -172,8 +173,8 @@ function Airflow({ b }: { b: BuildConfiguration }) {
     return curves;
   }, [b, box]);
   const o = useMemo(() => new THREE.Object3D(), []); const cool = useMemo(() => new THREE.Color('#6fb7ff'), []); const hot = useMemo(() => new THREE.Color('#ff8a3c'), []); const col = useMemo(() => new THREE.Color(), []);
-  useFrame(({ clock }) => {
-    if (!ref.current || !lanes.length) return;
+  useFrame(({ clock, invalidate }) => {
+    if (!ref.current || !lanes.length) return; invalidate();
     for (let i = 0; i < N; i++) {
       const lane = lanes[i % lanes.length]; const t = (i * 0.618 + clock.elapsedTime * lane.speed * (0.7 + ((i * 37) % 10) / 16)) % 1;
       lane.k.getPoint(t, o.position); const s = 0.42 * Math.sin(i * 12.9); const u = 0.42 * Math.cos(i * 7.7);
@@ -228,10 +229,11 @@ export function WorkshopScene({ hint, heat, hideDesk, tray }: { hint?: Selection
   const mb = part(b, 'motherboard', 'motherboard'); const box = part(b, 'case', 'case'); const cooler = part(b, 'cooler', 'cooler');
 
   useEffect(() => {
-    const list = [M.steel, M.steelLight, M.mesh, M.plastic];
+    const list = [...shellMaterials(b.slots.case?.id), M.plastic, M.plasticSoft];
     list.forEach((m) => { m.transparent = xray; m.opacity = xray ? 0.16 : 1; m.depthWrite = !xray; m.needsUpdate = true; });
     return () => list.forEach((m) => { m.transparent = false; m.opacity = 1; m.depthWrite = true; m.needsUpdate = true; });
-  }, [xray]);
+  }, [xray, b.slots.case?.id]);
+  useEffect(() => { wake(2200); });
 
   const pick = (sel: Selection) => { if (!held) s.select(sel, false); };
   const show = (slot: SlotId) => !(isolate && selected?.slot) || selected.slot === slot;
@@ -266,7 +268,6 @@ export function WorkshopScene({ hint, heat, hideDesk, tray }: { hint?: Selection
   return (
     <>
       {!hideDesk && !has('case') && <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[5, 2.7]} /><meshBasicMaterial color="#2997ff" transparent opacity={0.06} /></mesh>}
-      {!hideDesk && <mesh geometry={geo('mat', () => new THREE.BoxGeometry(3.3, 0.03, 3.7))} position={[-4.55, 0.015, 0.9]} receiveShadow><meshStandardMaterial color="#151d29" roughness={0.95} envMapIntensity={0.3} /></mesh>}
       {has('case') && box && show('case') && (
         <group onClick={(e) => { if (e.delta > 5 || held) return; e.stopPropagation(); pick({ slot: 'case' }); }}>
           <CaseModel part={box} explode={exploded ? 0.6 : 0} state={{ covers: b.slotCoversOpen, standoffs: b.standoffs, ioShield: b.ioShield, panel: b.sidePanel, on: s.running, ledOk: isOn(b, 'fpPowerLed'), board: mb }} onPower={s.mode === 'demo' || s.mode === 'free' || s.mode === 'mission' || s.mode === 'challenge' ? () => (s.running ? s.shutDown() : s.power()) : undefined} />
@@ -311,23 +312,11 @@ const REST: Partial<Record<Category, { p: V3; r: V3 }[]>> = {
   ram: [{ p: [0.1, 0.05, 2.9], r: [0, -Math.PI / 2, Math.PI / 2] }, { p: [0.1, 0.05, 3.4], r: [0, -Math.PI / 2, Math.PI / 2] }], storage: [{ p: [-2.7, 0.03, 3.7], r: [-Math.PI / 2, 0, 0] }, { p: [2.9, 0.05, 2.7], r: [-Math.PI / 2, 0, 0] }],
   gpu: [{ p: [1, 0.44, 3.4], r: [0, 0, 0] }], psu: [{ p: [-4.6, 0.46, 3.9], r: [0, 0.3, 0] }], case: [{ p: [0, 0, 0], r: [0, 0, 0] }],
 };
-/** Screwdriver, thermal paste and cable ties. They only dress the bench. */
-function Tools() {
-  return (
-    <group position={[-6.6, 0, 3.2]} rotation-y={0.35}>
-      <mesh geometry={geo('tool-grip', () => new THREE.CylinderGeometry(0.13, 0.15, 1, 20))} material={M.blue} position={[0, 0.15, 0]} rotation-x={Math.PI / 2} castShadow />
-      <mesh geometry={geo('tool-shaft', () => new THREE.CylinderGeometry(0.035, 0.035, 1.3, 12))} material={M.steel} position={[0, 0.15, -1.1]} rotation-x={Math.PI / 2} castShadow />
-      <mesh geometry={geo('tool-tube', () => new THREE.CylinderGeometry(0.09, 0.09, 0.8, 18))} material={M.white} position={[0.7, 0.1, -0.1]} rotation-x={Math.PI / 2} castShadow />
-      <mesh geometry={geo('tool-plunger', () => new THREE.CylinderGeometry(0.05, 0.05, 0.4, 12))} material={M.plastic} position={[0.7, 0.1, 0.5]} rotation-x={Math.PI / 2} castShadow />
-      {[0, 1, 2, 3].map((i) => <mesh key={i} geometry={geo('tool-tie', () => new THREE.BoxGeometry(0.03, 0.015, 1.4))} material={M.plastic} position={[1.15 + i * 0.07, 0.01, -0.3]} rotation-y={0.04 * i} />)}
-    </group>
-  );
-}
 function Tray({ ids }: { ids: string[] }) {
   const s = useWorkshop(); const gl = useThree((t) => t.gl); const seen: Partial<Record<string, number>> = {};
   const inBuild = Object.values(s.build.slots).map((i) => i.id); if (s.held) inBuild.push(s.held.id);
   return (
-    <>{s.mode === 'guided' && <Tools />}{ids.map((id, i) => {
+    <>{ids.map((id, i) => {
       const p = getPart(id); const n = seen[id] ?? 0; seen[id] = n + 1; const k = seen[p.category] ?? 0; seen[p.category] = k + 1; const at = REST[p.category]?.[k];
       if (!at || inBuild.filter((x) => x === id).length > n) return null;
       return <group key={i} position={at.p} rotation={at.r} onClick={(e) => { if (e.delta > 5 || s.held || s.running) return; e.stopPropagation(); s.pickUp(id); }} onPointerOver={(e) => { e.stopPropagation(); gl.domElement.title = p.name; }} onPointerOut={() => { gl.domElement.title = ''; }}><PartModel id={id} film={p.category === 'cooler'} /></group>;

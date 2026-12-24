@@ -12,7 +12,7 @@ export default function SceneMount({ hint, heat, walk, tray }: { hint?: Selectio
   const focus = useWorkshop((s) => s.focus); const { x } = useLang();
   const view = useMemo(() => (focus.sel ? focusView(useWorkshop.getState().build, focus.sel, focus.place) : HOME), [focus]);
   return (
-    <Stage className="absolute inset-0" view={view} viewKey={focus.n} fallback={<FlatView hint={hint} />} minDistance={0.8} maxDistance={20} adapt
+    <Stage className="absolute inset-0" view={view} viewKey={focus.n} fallback={<FlatView hint={hint} />} minDistance={0.8} maxDistance={20} adapt room
       label={x('3D workbench with the computer you are building. The 2D list view offers the same actions as buttons.', 'Meja kerja 3D dengan komputer yang anda bina. Paparan senarai 2D menawarkan tindakan yang sama sebagai butang.')}
       onMissed={() => { const s = useWorkshop.getState(); if (!s.held) s.select(null, false); }}>
       <WorkshopScene hint={hint} heat={heat} tray={tray} />

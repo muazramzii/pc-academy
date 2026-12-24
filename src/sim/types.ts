@@ -131,6 +131,8 @@ export interface Cooler extends Base {
   sockets: Socket[];
   heightMm: number;
   radiatorMm?: 240 | 360;
+  /** Two fin stacks with a fan between them. */
+  twin?: boolean;
   ratedW: number;
   preAppliedPaste: boolean;
 }
