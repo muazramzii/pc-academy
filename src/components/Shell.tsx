@@ -74,7 +74,7 @@ function Header() {
     <header ref={ref} className="sticky top-0 z-50 border-b border-line bg-[color-mix(in_oklab,var(--bg)_82%,transparent)] backdrop-blur-lg">
       <div className="wrap flex h-16 items-center gap-6">
         <Link href="/" className="rounded-sm" aria-label={x('PC Academy home', 'Laman utama PC Academy')}><Logo /></Link>
-        <nav aria-label={x('Main', 'Utama')} className="hidden gap-1 md:flex">
+        <nav aria-label={x('Main', 'Utama')} className="hidden gap-1 lg:flex">
           {NAV.map((g) => (
             <div key={g.id} className="relative">
               <button type="button" id={`nav-${g.id}`} aria-expanded={open === g.id} aria-controls={`menu-${g.id}`} onClick={() => setOpen(open === g.id ? null : g.id)} className={`flex items-center gap-1.5 rounded-sm px-3 py-2 text-[0.95rem] font-semibold hover:text-text ${open === g.id || g.items.some((i) => here(i.href)) ? 'text-text' : 'text-muted'}`}>{l(g.name)}<svg viewBox="0 0 12 12" className={`size-3 transition-transform ${open === g.id ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg></button>
@@ -86,11 +86,11 @@ function Header() {
           <button type="button" className="btn btn-sm btn-quiet" onClick={() => set({ lang: lang === 'en' ? 'ms' : 'en' })} lang={lang === 'en' ? 'ms' : 'en'} data-testid="language">{lang === 'en' ? 'Bahasa Melayu' : 'English'}</button>
           <button type="button" className="btn btn-sm btn-quiet hidden sm:inline-flex" onClick={() => set({ theme: theme === 'dark' ? 'light' : 'dark' })} data-testid="theme">{theme === 'dark' ? x('Light theme', 'Tema cerah') : x('Dark theme', 'Tema gelap')}</button>
           <Link href="/settings" className="btn btn-sm btn-quiet hidden sm:inline-flex">{x('Settings', 'Tetapan')}</Link>
-          <button type="button" className="btn btn-sm md:hidden" aria-expanded={menu} aria-controls="menu-all" onClick={() => setMenu(!menu)}>{menu ? x('Close', 'Tutup') : x('Menu', 'Menu')}</button>
+          <button type="button" className="btn btn-sm lg:hidden" aria-expanded={menu} aria-controls="menu-all" onClick={() => setMenu(!menu)}>{menu ? x('Close', 'Tutup') : x('Menu', 'Menu')}</button>
         </div>
       </div>
       {menu && (
-        <nav id="menu-all" aria-label={x('Main', 'Utama')} className="scroll-thin max-h-[calc(100dvh-4rem)] space-y-5 overflow-y-auto border-t border-line bg-panel px-3 py-5 md:hidden">
+        <nav id="menu-all" aria-label={x('Main', 'Utama')} className="scroll-thin max-h-[calc(100dvh-4rem)] space-y-5 overflow-y-auto border-t border-line bg-panel px-3 py-5 lg:hidden">
           {NAV.map((g) => <div key={g.id}><h2 className="px-3 pb-1 text-sm font-semibold text-muted">{l(g.name)}</h2>{g.items.map(entry)}</div>)}
           <div className="flex gap-2 px-3"><button type="button" className="btn btn-sm" onClick={() => set({ theme: theme === 'dark' ? 'light' : 'dark' })}>{theme === 'dark' ? x('Light theme', 'Tema cerah') : x('Dark theme', 'Tema gelap')}</button><Link href="/settings" className="btn btn-sm">{x('Settings', 'Tetapan')}</Link><Link href="/about" className="btn btn-sm">{x('About', 'Perihal')}</Link></div>
         </nav>

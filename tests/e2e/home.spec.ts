@@ -17,7 +17,7 @@ test('the memory preview refuses a turned module and accepts it once it is turne
 test('turning a fan around changes the airflow result on the homepage', async ({ page }) => {
   test.slow(); await prefs(page); await page.goto('/');
   const box = page.getByTestId('home-air'); await box.scrollIntoViewIfNeeded(); const before = await box.getAttribute('data-path'); const text = await box.innerText();
-  await page.locator('[data-phase=air]').getByRole('button', { name: /fan/i }).first().click(); await expect.poll(async () => (await box.getAttribute('data-path')) !== before || (await box.innerText()) !== text).toBe(true);
+  await page.locator('[data-phase=air] [data-fan=fanRear]').click(); await expect.poll(async () => (await box.getAttribute('data-path')) !== before || (await box.innerText()) !== text).toBe(true);
 });
 
 test('without 3D the homepage lists the same steps as text', async ({ page }) => {

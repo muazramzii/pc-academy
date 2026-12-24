@@ -135,7 +135,7 @@ function Compare({ a, b, advanced }: { a: string; b: string; advanced: boolean }
   const { x } = useLang(); const ra = useSpecRows(a, advanced); const rb = useSpecRows(b, advanced); const A = getPart(a); const B = getPart(b);
   const keys = [...new Set([...ra, ...rb].map(([k]) => k))]; const val = (r: typeof ra, k: string) => r.find((q) => q[0] === k)?.[1] ?? x('Not applicable', 'Tidak berkaitan');
   return (
-    <div className="scroll-thin mt-10 overflow-x-auto"><table className="w-full min-w-[36rem] text-left text-sm" data-testid="compare-table"><caption className="sr-only">{x('Side by side specifications', 'Spesifikasi sebelah-menyebelah')}</caption>
+    <div className="scroll-thin relative mt-10 overflow-x-auto"><table className="w-full min-w-[36rem] text-left text-sm" data-testid="compare-table"><caption className="sr-only">{x('Side by side specifications', 'Spesifikasi sebelah-menyebelah')}</caption>
       <thead><tr className="border-b border-line"><th scope="col" className="w-1/4 py-2 font-normal text-muted">{x('Specification', 'Spesifikasi')}</th>{[A, B].map((p) => <th key={p.id} scope="col" className="py-2 pr-4 text-base font-semibold">{p.name}</th>)}</tr></thead>
       <tbody className="divide-y divide-line"><tr><th scope="row" className="py-2 font-normal text-muted">{x('Class and year', 'Kelas dan tahun')}</th><td className="py-2 pr-4">{tierText(A, x)}</td><td className="py-2 pr-4">{tierText(B, x)}</td></tr>
         {keys.map((k) => { const va = val(ra, k); const vb = val(rb, k); const same = String(va) === String(vb); return <tr key={k}><th scope="row" className="py-2 font-normal text-muted">{k}</th>{[va, vb].map((v, i) => <td key={i} className={`py-2 pr-4 ${same ? 'text-muted' : 'font-semibold'}`}>{v}</td>)}</tr>; })}</tbody>
