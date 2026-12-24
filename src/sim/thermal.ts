@@ -25,6 +25,9 @@ export const WORKLOADS: Record<WorkloadId, Workload> = {
 
 const FAN_SPEED = { silent: 0.55, balanced: 0.8, performance: 1 } as const;
 
+/** How well a fan position works in each direction. Warm air rises, and the graphics card blows out at the back. */
+const WORKS = (slot: (typeof FAN_SLOTS)[number], dir: 'intake' | 'exhaust') => (dir === 'intake' ? (slot === 'fanTop' ? 0.55 : slot === 'fanRear' ? 0.7 : 1) : slot === 'fanFront1' || slot === 'fanFront2' ? 0.8 : 1);
+
 export function airflowOf(b: BuildConfiguration) {
   const spinning = FAN_SLOTS.filter((s) => fanRuns(b, s));
   const aio = part(b, 'cooler', 'cooler')?.type === 'aio' && isOn(b, 'cpuFan');
@@ -32,18 +35,18 @@ export function airflowOf(b: BuildConfiguration) {
   const exhaust = spinning.filter((s) => b.fanDirection[s] === 'exhaust').length + (aio ? 1 : 0);
   /** Total and average speed of the case fans, from 0 to 1 each. */
   const flow = spinning.reduce((n, s) => n + b.fanSpeed[s], 0);
-  return { spinning: spinning.length, intake, exhaust, flow, speed: spinning.length ? flow / spinning.length : aio ? 1 : 0 };
+  const sum = (dir: 'intake' | 'exhaust') => spinning.filter((s) => b.fanDirection[s] === dir).reduce((n, s) => n + b.fanSpeed[s] * WORKS(s, dir), 0);
+  const inFlow = sum('intake'); const outFlow = sum('exhaust') + (aio ? 1 : 0);
+  /** Air that enters and leaves again. Unmatched fans still push a little through the gaps. */
+  const through = Math.min(inFlow, outFlow) + 0.2 * Math.abs(inFlow - outFlow);
+  return { spinning: spinning.length, intake, exhaust, flow, speed: spinning.length ? flow / spinning.length : aio ? 1 : 0, inFlow, outFlow, through, pressure: inFlow - outFlow };
 }
 
 /** Kelvin of case warming per watt of system heat. */
 export function caseResistance(b: BuildConfiguration): number {
-  const { intake, exhaust, spinning, speed } = airflowOf(b);
-  const still = b.sidePanel ? 0.085 : 0.028;
-  let r = still;
-  if (intake && exhaust) r = Math.max(0.016, 0.03 - 0.003 * spinning);
-  else if (intake || exhaust) r = b.sidePanel ? 0.048 : 0.026;
-  // Slower fans fall back toward still air. Halving the speed costs less than half of the effect.
-  if (speed < 1) r = still - (still - r) * speed ** 0.6;
+  const { through } = airflowOf(b);
+  // An open side lets warm air out on its own, but the fans then pull room air past the parts instead of through the case.
+  let r = b.sidePanel ? 0.085 - 0.071 * (1 - Math.exp(-1.93 * through)) : 0.03 - 0.007 * (1 - Math.exp(-through));
   // Cables hanging in front of the board stand in the way of the air.
   if (b.boardInCase) r += 0.0003 * Math.min(12, connectors.filter((c) => c.inCase && b.cables[c.id] === 'on' && !b.routed.includes(c.id)).length);
   if (b.hidden.includes('dust')) r *= 2.4;
@@ -96,7 +99,7 @@ export function steadyState(b: BuildConfiguration, id: WorkloadId): ThermalState
     systemW = systemWatts(b, cpuW, gpuW);
     caseC = AMBIENT + systemW * rCase;
   }
-  let gpuC = gpu ? caseC + gpuW * (44 / gpu.peakW) * (b.hidden.includes('dust') ? 1.25 : 1) : 0;
+  let gpuC = gpu ? caseC + gpuW * (44 / gpu.peakW) * (b.hidden.includes('dust') ? 1.25 : 1) * (b.sidePanel && !(fanRuns(b, 'fanFront2') && b.fanDirection.fanFront2 === 'intake') ? 1.05 : 1) : 0;
   if (gpuC > 87 && gpu) { gpuW *= 0.86; gpuC = 87; throttled = true; }
   const psuLoad = psu ? systemW / psu.watts : 0;
   if (!shutdown && psuLoad > 1.02) shutdown = 'psu';

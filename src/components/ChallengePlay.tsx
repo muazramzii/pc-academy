@@ -48,7 +48,7 @@ export function FlawlessBuild() {
 /** A complete computer whose cables were never routed. The side panel is off, ready for work. */
 export function untidyBuild(): BuildConfiguration {
   const b = readyBuild({ storage: { m2_1: 'nvme-1tb', bay1: 'ssd-500' } });
-  return { ...b, routed: [], cableTies: false, sidePanel: false, cables: { ...b.cables, ac: 'off' } };
+  return { ...b, routed: [], cableTies: false, anchors: [], sidePanel: false, cables: { ...b.cables, ac: 'off' } };
 }
 
 export function TidyCables() {
