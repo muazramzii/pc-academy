@@ -1,11 +1,17 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
+/**
+ * Cloudflare adds its Web Analytics script to every page of the live domain. The content security policy refuses it, so no
+ * visitor data is sent, and the browser reports the refusal. Only that one message is expected, and only on the live site.
+ */
+const expected = (text: string) => !!process.env.PW_BASE_URL?.startsWith('https://') && text.startsWith("Loading the script 'https://static.cloudflareinsights.com/") && text.includes('has been blocked');
+
 /** Every test fails when the page throws or logs an error. */
 export const test = base.extend<{ problems: string[] }>({
   problems: [async ({ page }, use) => {
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !expected(m.text())) problems.push(m.text()); });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
     await use(problems);
     expect(problems).toEqual([]);
