@@ -12,7 +12,8 @@ import { create } from 'zustand';
 import { prefersReducedMotion, useLang, useSettings, type Quality } from '@/store/settings';
 import { canvasTexture } from './gfx';
 import type { View } from './layout';
-import { PLACES, Room } from './places';
+import { Room } from './places';
+import { PLACES } from './views';
 import { awake, onWake, wake } from './pulse';
 
 interface Preset { dpr: number; shadow: number; env: number; aa: boolean; contact: boolean; bloom: boolean }

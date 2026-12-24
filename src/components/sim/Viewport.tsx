@@ -8,6 +8,8 @@ import { useHydrated, useLang, useSettings } from '@/store/settings';
 import { currentEvent, isSettled, useWorkshop, type Selection } from '@/store/workshop';
 import { Mark, Segmented } from '../ui';
 import { BiosScreen } from './Bios';
+import { OsInstaller } from './OsInstaller';
+import { PowerStateLabel } from './PowerState';
 import { FlatView } from './FlatView';
 import { ViewTools } from './ViewTools';
 
@@ -30,6 +32,7 @@ export function Viewport({ hint, heat, tray, className = '' }: { hint?: Selectio
         {!ready ? <p className="grid h-full place-items-center text-sm text-muted" role="status">{x('Preparing the workbench', 'Menyediakan meja kerja')}</p>
           : flat ? <FlatView hint={hint} /> : <Scene hint={hint} heat={heat} walk={walk} tray={tray} />}
         {s.biosOpen && <BiosScreen onClose={() => s.set({ biosOpen: false })} />}
+        {s.osOpen && <OsInstaller onClose={() => s.set({ osOpen: false })} />}
 
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-3">
           <div className="pointer-events-auto"><Segmented small label={x('View', 'Paparan')} value={flat ? '2d' : '3d'} onChange={(v) => setSettings({ flat: v === '2d' })} options={[{ value: '3d', label: '3D' }, { value: '2d', label: x('2D list', 'Senarai 2D') }]} /></div>
@@ -45,6 +48,7 @@ export function Viewport({ hint, heat, tray, className = '' }: { hint?: Selectio
         <div className="flex min-w-0 flex-1 gap-2.5" aria-live="polite" role="status" data-testid="message">
           {s.message ? <><Mark tone={tone[s.message.tone]} /><p>{l(s.message.text)}{s.message.live && <button type="button" className="btn btn-sm ml-3" data-act="power-off" onClick={s.isolatePower}>{x('Switch it off', 'Matikan')}</button>}</p></> : <p className="text-muted">{selName ?? (flat ? x('Select a part, a cable or an empty position to see what you can do with it.', 'Pilih bahagian, kabel atau kedudukan kosong untuk melihat apa yang boleh dibuat.') : x('Drag to orbit, right-drag to pan, scroll to zoom. Select a part to inspect it.', 'Seret untuk memutar, seret kanan untuk menggeser, skrol untuk zum. Pilih bahagian untuk memeriksanya.'))}</p>}
         </div>
+        <PowerStateLabel hot={!!heat && Math.max(heat.cpu, 0) >= 94} />
         {captions && s.caption && (s.running || s.report) && (
           <div className="hidden max-w-[45%] shrink-0 border-l border-line pl-3 sm:block" aria-live="polite" data-testid="caption">
             <p>{l(s.caption)}{ev?.beep ? ` ${ev.beep === 'long-repeat' ? x('Beeps: long, repeating.', 'Bip: panjang, berulang.') : x('Beeps: one long, three short.', 'Bip: satu panjang, tiga pendek.')}` : ''}</p>

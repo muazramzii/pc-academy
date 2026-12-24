@@ -49,6 +49,11 @@ export function injectFault(b: BuildConfiguration, id: FaultId): BuildConfigurat
     case 'cooler-film': n.coolerFilm = true; break;
     case 'no-paste': n.paste = 'none'; break;
     case 'paste-amount': n.paste = 'little'; break;
+    case 'paste-uneven': n.paste = 'uneven'; break;
+    case 'cooler-uneven': n.unevenPressure = true; break;
+    case 'board-loose': if (s.motherboard) s.motherboard.secured = false; break;
+    case 'fan-hub': n.fanHub = true; off('hubPower'); break;
+    case 'boot-order': n.bios.bootOrder = ['usb', 'm2_2', 'bay1', 'bay2', 'm2_1']; n.bios.bootFallback = false; n.usb = 'data'; break;
     case 'cpu-fan': off('cpuFan'); break;
     case 'pump': off('pump'); break;
     case 'airflow': off('fanFront1', 'fanFront2', 'fanRear', 'fanTop'); break;

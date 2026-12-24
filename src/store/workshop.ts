@@ -3,10 +3,11 @@ import { create } from 'zustand';
 import { applyAction, candidateSlots, type Action, type ActionResult } from '@/sim/assembly';
 import { emptyBuild, isLive } from '@/sim/build';
 import { evaluateBoot } from '@/sim/boot';
-import type { BootReport, BuildConfiguration, CableId, FaultId, L, SlotId } from '@/sim/types';
+import { readBuild } from '@/sim/migrate';
+import type { BootDevice, BootReport, BuildConfiguration, CableId, FaultId, L, SlotId } from '@/sim/types';
 import { play, playBeepCode, startFan, stopFan } from '@/lib/sound';
 import { getPart } from '@/data/hardware';
-import type { ViewId } from '@/scene/layout';
+import type { ViewId } from '@/scene/views';
 import { useProgress } from './progress';
 import { prefersReducedMotion } from './settings';
 
@@ -32,6 +33,8 @@ interface WorkshopState {
   attempt: number;
   goodBoots: number;
   biosOpen: boolean;
+  /** The setup program of a USB installer, or the first run of a new system, fills the monitor. */
+  osOpen: boolean;
   /** `live` marks a refusal caused by power, so the view can offer to switch it off. */
   message: { text: L; tone: Tone; n: number; live?: boolean } | null;
   caption: L | null;
@@ -56,10 +59,10 @@ interface WorkshopState {
   redo: () => void;
   reset: () => void;
   load: (b: BuildConfiguration) => void;
-  power: (opts?: { allowNoCooler?: boolean }) => BootReport | null;
+  power: (opts?: { allowNoCooler?: boolean; bootOnce?: BootDevice }) => BootReport | null;
   shutDown: () => void;
   isolatePower: () => void;
-  set: (p: Partial<Pick<WorkshopState, 'xray' | 'exploded' | 'isolate' | 'airflow' | 'biosOpen'>>) => void;
+  set: (p: Partial<Pick<WorkshopState, 'xray' | 'exploded' | 'isolate' | 'airflow' | 'biosOpen' | 'osOpen'>>) => void;
 }
 
 const SAVE_KEY = 'pc-academy-build';
@@ -75,14 +78,14 @@ const startTurns = (id: string) => {
 
 export const useWorkshop = create<WorkshopState>()((set, get) => ({
   mode: 'free', build: emptyBuild(), past: [], future: [], held: null, selected: null, focus: { sel: null, n: 0 },
-  report: null, step: -1, running: false, attempt: 0, goodBoots: 0, biosOpen: false, message: null, caption: null,
+  report: null, step: -1, running: false, attempt: 0, goodBoots: 0, biosOpen: false, osOpen: false, message: null, caption: null,
   stats: { mistakes: 0, unsafe: 0, correct: 0 }, xray: false, exploded: false, isolate: false, airflow: false,
 
   start: (mode, build) => {
     clearTimers(); stopFan();
     set({
       mode, build: build ?? emptyBuild(), past: [], future: [], held: null, selected: null, focus: { sel: null, n: ++counter },
-      report: null, step: -1, running: false, attempt: 0, goodBoots: 0, biosOpen: false, message: null, caption: null,
+      report: null, step: -1, running: false, attempt: 0, goodBoots: 0, biosOpen: false, osOpen: false, message: null, caption: null,
       stats: { mistakes: 0, unsafe: 0, correct: 0 }, xray: false, exploded: false, isolate: false, airflow: false,
     });
   },
@@ -104,7 +107,7 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
       ...(r.ok ? { build: r.build, past: [...s.past.slice(-60), s.build], future: [] } : {}),
     });
     if (r.ok) {
-      play(a.type === 'secure' ? (a.slot === 'cpu' || a.slot.startsWith('dimm') ? 'snap' : 'screw')
+      play(a.type === 'tighten' ? 'turn' : a.type === 'dab' ? 'click' : a.type === 'secure' ? (a.slot === 'cpu' || a.slot.startsWith('dimm') ? 'snap' : 'screw')
         : a.type === 'connect' || a.type === 'replaceCable' ? 'snap'
           : a.type === 'sidePanel' || a.type === 'mount' ? 'panel' : 'click');
     } else play('error');
@@ -161,7 +164,7 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
     const attempt = s.attempt + 1;
     const report = evaluateBoot(s.build, { attempt, ...opts });
     const on = !['blocked', 'no-power', 'no-start'].includes(report.outcome);
-    set({ report, attempt, running: on, step: 0, held: null, biosOpen: false, message: null, caption: report.events[0]?.note ?? null });
+    set({ report, attempt, running: on, step: 0, held: null, biosOpen: false, osOpen: false, message: null, caption: report.events[0]?.note ?? null });
     const speed = prefersReducedMotion() ? 0.35 : 1;
     if (report.outcome === 'blocked') play('error');
     report.events.forEach((e, i) => {
@@ -184,7 +187,7 @@ export const useWorkshop = create<WorkshopState>()((set, get) => ({
 
   shutDown: () => {
     clearTimers(); stopFan();
-    set({ running: false, step: -1, biosOpen: false, caption: { en: 'The computer is off.', ms: 'Komputer dimatikan.' } });
+    set({ running: false, step: -1, biosOpen: false, osOpen: false, caption: { en: 'The computer is off.', ms: 'Komputer dimatikan.' } });
   },
   isolatePower: () => {
     get().shutDown();
@@ -202,10 +205,7 @@ export function loadSavedBuild(): BuildConfiguration | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const b = JSON.parse(raw) as BuildConfiguration;
-    if (typeof b !== 'object' || !b.slots || !b.cables || !b.bios) return null;
-    for (const s of Object.values(b.slots)) getPart(s.id);
-    return { ...emptyBuild(), ...b };
+    return readBuild(JSON.parse(raw));
   } catch { return null; }
 }
 

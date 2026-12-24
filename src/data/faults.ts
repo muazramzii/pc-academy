@@ -252,6 +252,31 @@ const rows: Record<FaultId, Row> = {
     cause: ['Too much or too little paste was applied.', 'Pes disapu terlalu banyak atau terlalu sedikit.'], why: ['Paste should fill gaps, not form a thick layer. Too little leaves dry spots.', 'Pes patut mengisi ruang, bukan membentuk lapisan tebal. Terlalu sedikit meninggalkan tompok kering.'],
     repair: ['Clean the surfaces and apply a pea-sized amount.', 'Bersihkan permukaan dan sapukan saiz kacang pis.'], prevention: ['Follow the amount in the cooler manual.', 'Ikut jumlah dalam manual penyejuk.'], area: AREA.cooling, flags: [true, true, true], affects: ['cpu'], lesson: 'thermal-paste',
   },
+  'paste-uneven': {
+    title: ['Thermal paste on one side only', 'Pes haba pada satu sisi sahaja'], symptom: ['The CPU runs a little hot, and some cores are hotter than others.', 'CPU sedikit panas, dan sesetengah teras lebih panas daripada yang lain.'],
+    cause: ['The dab of paste was off centre, so part of the lid stayed dry.', 'Titik pes tidak di tengah, jadi sebahagian penutup kekal kering.'], why: ['The cooler presses paste outward from where it lands. A dab near the edge never reaches the far side.', 'Penyejuk menekan pes keluar dari tempat ia diletakkan. Titik berhampiran tepi tidak sampai ke sisi yang jauh.'],
+    repair: ['Remove the cooler, clean both surfaces and put one dab in the middle.', 'Tanggalkan penyejuk, bersihkan kedua-dua permukaan dan letak satu titik di tengah.'], prevention: ['Aim for the centre of the lid.', 'Sasarkan bahagian tengah penutup.'], area: AREA.cooling, flags: [true, true, true], affects: ['cpu'], lesson: 'thermal-paste',
+  },
+  'cooler-uneven': {
+    title: ['Uneven cooler pressure', 'Tekanan penyejuk tidak sekata'], symptom: ['Every cooler screw is tight, but the CPU is hotter than it should be.', 'Semua skru penyejuk ketat, tetapi CPU lebih panas daripada sepatutnya.'],
+    cause: ['One side was tightened before the other, so the base sits at an angle.', 'Satu sisi diketatkan sebelum yang lain, jadi tapaknya condong.'], why: ['A tilted base touches only one edge of the CPU. The paste is thick on the other side.', 'Tapak yang condong hanya menyentuh satu tepi CPU. Pes menjadi tebal di sisi yang lain.'],
+    repair: ['Loosen the screws and tighten them again a little at a time, corner to corner.', 'Longgarkan skru dan ketatkan semula sedikit demi sedikit, dari sudut ke sudut.'], prevention: ['Cross to the opposite screw after every turn.', 'Menyeberang ke skru bertentangan selepas setiap pusingan.'], area: AREA.cooling, flags: [true, true, true], affects: ['cpu', 'cooler'], lesson: 'air-cooling',
+  },
+  'board-loose': {
+    title: ['Motherboard screws missing', 'Skru papan induk tiada'], symptom: ['The board moves when you plug something in.', 'Papan bergerak apabila sesuatu dipalam.'],
+    cause: ['The board rests on its standoffs without all of its screws.', 'Papan terletak di atas standoff tanpa semua skrunya.'], why: ['The screws stop the board from bending and connect it to the case earth.', 'Skru menghalang papan daripada melentur dan menyambungkannya ke bumi casis.'],
+    repair: ['Fasten every screw until it is snug.', 'Pasang setiap skru sehingga kemas.'], prevention: ['Count the screws against the holes in the board.', 'Kira skru berbanding lubang pada papan.'], area: AREA.mounting, flags: [true, true, false], affects: ['motherboard', 'case'], lesson: 'motherboard-tour',
+  },
+  'fan-hub': {
+    title: ['Fan hub has no power', 'Hab kipas tiada kuasa'], symptom: ['The CPU fan turns, but every case fan stands still.', 'Kipas CPU berpusing, tetapi semua kipas casis tidak bergerak.'],
+    cause: ['The SATA power plug of the fan hub is not connected.', 'Palam kuasa SATA untuk hab kipas tidak disambung.'], why: ['A hub takes its power from the power supply. The motherboard header only tells it how fast to run.', 'Hab mengambil kuasa dari bekalan kuasa. Pengepala papan induk hanya memberitahu kelajuannya.'],
+    repair: ['Connect a SATA power plug to the hub.', 'Sambungkan palam kuasa SATA ke hab.'], prevention: ['When all case fans stop together, look for what they share.', 'Apabila semua kipas casis berhenti serentak, cari apa yang dikongsi.'], area: AREA.airflow, flags: [true, true, true], affects: ['fan', 'case'], lesson: 'airflow',
+  },
+  'boot-order': {
+    title: ['Wrong boot order', 'Susunan but salah'], symptom: ['POST passes, the drive is listed, and the screen still says that nothing can start.', 'POST lulus, pemacu disenaraikan, dan skrin masih menyatakan tiada apa yang boleh dimulakan.'],
+    cause: ['The firmware tries a device without a system first, and is not allowed to try the next one.', 'Perisian tegar mencuba peranti tanpa sistem dahulu, dan tidak dibenarkan mencuba yang seterusnya.'], why: ['The firmware follows its list. A forgotten USB stick or a new drive at the top hides the drive that holds the system.', 'Perisian tegar mengikut senarainya. Pemacu USB yang tertinggal atau pemacu baharu di atas senarai menyembunyikan pemacu yang mempunyai sistem.'],
+    repair: ['Move the drive with the system to the top of the boot order in the BIOS, or unplug the USB stick.', 'Alihkan pemacu yang mempunyai sistem ke atas susunan but dalam BIOS, atau cabut pemacu USB.'], prevention: ['Unplug USB sticks when you finish with them.', 'Cabut pemacu USB selepas digunakan.'], area: AREA.storage, flags: [false, true, false], affects: ['storage', 'motherboard'], lesson: 'boot-drives',
+  },
   'cpu-fan': {
     title: ['CPU fan disconnected', 'Kipas CPU tidak disambung'], symptom: ['The firmware warns about the CPU fan, and the CPU heats up.', 'Perisian tegar memberi amaran tentang kipas CPU, dan CPU menjadi panas.'],
     cause: ['The fan cable is not on the CPU_FAN header.', 'Kabel kipas tidak berada pada pengepala CPU_FAN.'], why: ['The heatsink needs moving air to release its heat. The board also reads the fan speed from this header, so it can warn you.', 'Sink haba memerlukan udara bergerak untuk melepaskan haba. Papan juga membaca kelajuan kipas dari pengepala ini untuk memberi amaran.'],
@@ -328,6 +353,7 @@ const general: Record<Outcome, L> = {
   'post-fail': { en: 'The board starts and then stops at a self-test. The indicator tells you which stage failed.', ms: 'Papan bermula dan kemudian berhenti pada ujian kendiri. Penunjuk memberitahu peringkat yang gagal.' },
   'no-display': { en: 'The computer may well be working. Follow the path of the picture from the graphics device to the screen.', ms: 'Komputer mungkin berfungsi. Ikut laluan gambar dari peranti grafik ke skrin.' },
   'no-boot-device': { en: 'POST passed, so the CPU, memory and graphics are fine. The computer cannot find an operating system.', ms: 'POST lulus, jadi CPU, memori dan grafik baik. Komputer tidak dapat mencari sistem pengendalian.' },
+  installer: { en: 'The computer started from the USB installer. That is not a fault.', ms: 'Komputer bermula dari pemasang USB. Itu bukan kerosakan.' },
   os: { en: 'The computer boots, so look at what happens under load or what performs worse than it should.', ms: 'Komputer berjaya but, jadi lihat apa yang berlaku semasa beban atau prestasi yang lebih rendah daripada sepatutnya.' },
   'thermal-shutdown': { en: 'The system started and then protected itself from heat.', ms: 'Sistem bermula dan kemudian melindungi dirinya daripada haba.' },
 };

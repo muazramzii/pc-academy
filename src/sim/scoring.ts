@@ -17,7 +17,7 @@ export const levelOf = (xp: number) => {
 };
 
 export const emptyProgress = (): UserProgress => ({
-  xp: 0, lessons: [], missions: {}, challenges: {}, stages: [], achievements: [], demo: null,
+  xp: 0, lessons: [], missions: {}, challenges: {}, stages: [], achievements: [], marks: [], demo: null,
   boots: 0, repairs: 0, safetyViolations: 0, mistakes: 0, correctActions: 0,
 });
 

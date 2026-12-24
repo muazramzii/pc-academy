@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode, useSyncExternalStore } from 'react';
 import { candidateSlots } from '@/sim/assembly';
 import { observe, slotChoices } from '@/sim/observe';
-import { VIEWS } from '@/scene/layout';
+import { VIEWS } from '@/scene/views';
 import { useHydrated, useLang } from '@/store/settings';
 import { loadSavedBuild, saveBuild, useWorkshop, type Selection } from '@/store/workshop';
 import { SettingsForm } from '../SettingsForm';

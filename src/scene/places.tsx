@@ -2,22 +2,11 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import type { L } from '@/sim/types';
 import { useSettings, type PlaceId } from '@/store/settings';
 import { M, box, canvasTexture, cyl, emissive, geo, labelMat, labelTexture, mat, outline, plane, plate } from './gfx';
 import type { V3 } from './layout';
 import { Bake, B, C, Many, Screw, X } from './models/primitives';
-
-export interface PlaceStyle {
-  name: L; note: L;
-  /** Colours for the dark and the light theme. */
-  bg: [string, string]; wall: [string, string]; top: string; edge: string; mat: string; key: string; fill: string; env: [string, string];
-}
-export const PLACES: Record<PlaceId, PlaceStyle> = {
-  lab: { name: { en: 'Hardware laboratory', ms: 'Makmal perkakasan' }, note: { en: 'Neutral daylight on an anti-static bench.', ms: 'Cahaya siang neutral pada meja antistatik.' }, bg: ['#1c2632', '#e3e9f0'], wall: ['#42505f', '#cfd8e2'], top: '#8e99a5', edge: '#66717e', mat: '#2f6fae', key: '#ffffff', fill: '#dbe8ff', env: ['#46525f', '#c9d2dc'] },
-  home: { name: { en: 'Home desk', ms: 'Meja di rumah' }, note: { en: 'Warm light on a wooden desk.', ms: 'Cahaya hangat pada meja kayu.' }, bg: ['#26211e', '#efe9e1'], wall: ['#5a5048', '#ddd3c7'], top: '#b98a5c', edge: '#8a6240', mat: '#3d4550', key: '#ffeeda', fill: '#dce7f5', env: ['#5a4f45', '#d8cfc4'] },
-  repair: { name: { en: 'Repair workshop', ms: 'Bengkel pembaikan' }, note: { en: 'Pegboard, drawers and a steel bench.', ms: 'Papan alat, laci dan meja keluli.' }, bg: ['#1e2423', '#e4e9e6'], wall: ['#44514e', '#c4cfcb'], top: '#7b868c', edge: '#4e575b', mat: '#2f7d63', key: '#fff8ec', fill: '#e2efff', env: ['#4a5553', '#c8d1ce'] },
-};
+import { PLACES, type PlaceStyle } from './views';
 
 const wood = () => { const t = canvasTexture('wood', 1024, 512, (c, W, H) => {
   let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };

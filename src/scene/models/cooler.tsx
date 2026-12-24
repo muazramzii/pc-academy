@@ -8,6 +8,8 @@ import { Fan, Glow, type Spin } from './fan';
 import { Bake, B, C, Many, Screw, X, mm } from './primitives';
 
 const FLAT: V3 = [Math.PI / 2, 0, 0];
+/** Same order as the screw plan: top left, top right, bottom left, bottom right. */
+const CORNERS: [number, number][] = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
 
 /** One fin stack with its heat pipes. `x` is the centre of the stack along the airflow. */
 function Stack({ x, w, wy, from, top, pipes }: { x: number; w: number; wy: number; from: number; top: number; pipes: number[] }) {
@@ -30,7 +32,10 @@ const pipe = (x: number, y: number, up: number) => geo(`hp${x},${y},${up}`, () =
   new THREE.Vector3(0, y * 0.45, 0.085), new THREE.Vector3(x * 0.55, y * 0.6, 0.09), new THREE.Vector3(x, y * 0.95, 0.24), new THREE.Vector3(x, y, 0.42), new THREE.Vector3(x, y, up),
 ], false, 'centripetal'), 28, 0.029, 10));
 
-export function CoolerModel({ part, spin = 0, explode = 0, film = false, block = false, lit }: { part: Cooler; spin?: Spin; explode?: number; film?: boolean; block?: boolean; lit?: boolean }) {
+/** Fastener that sinks and turns as it is tightened. `k` runs from 0, loose, to 1, tight. */
+const Fastener = ({ p, k, s }: { p: V3; k: number; s: number }) => <group position={[p[0], p[1], p[2] + (1 - k) * 0.055]} rotation={[0, 0, -k * Math.PI * 1.5]}><Screw p={[0, 0, 0]} s={s} /></group>;
+
+export function CoolerModel({ part, spin = 0, explode = 0, film = false, block = false, lit, tight }: { part: Cooler; spin?: Spin; explode?: number; film?: boolean; block?: boolean; lit?: boolean; /** How far each fastener is turned in, 0 to 1. Left out when all are tight. */ tight?: number[] }) {
   const filmMesh = film ? <B s={[0.42, 0.42, 0.006]} p={[0, 0, -0.004]} m={M.film} /> : null;
   const glow = lit ?? spin > 0;
   if (part.type === 'stock') {
@@ -42,8 +47,9 @@ export function CoolerModel({ part, spin = 0, explode = 0, film = false, block =
           <C r={0.2} h={0.06} p={[0, 0, 0.03]} rot={FLAT} m={M.copper} seg={40} />
           <C r={0.15} h={h * 0.5} p={[0, 0, h * 0.3]} rot={FLAT} m={M.alu} seg={32} />
           <Many g={box(0.3, 0.009, h * 0.5)} m={M.alu} at={Array.from({ length: 48 }, (_, i): [V3, V3] => { const a = (i / 48) * Math.PI * 2; return [[Math.cos(a) * 0.29, Math.sin(a) * 0.29, h * 0.32], [0, 0, a + 0.25]]; })} />
-          {[1, -1].flatMap((x) => [1, -1].map((y) => <group key={`${x}${y}`} position={[x * 0.42, y * 0.42, 0]}><C r={0.035} h={h * 0.72} p={[0, 0, h * 0.3]} rot={FLAT} m={M.plastic} seg={14} /><C r={0.06} h={0.05} p={[0, 0, h * 0.62]} rot={FLAT} m={M.plastic} seg={18} /><Screw p={[0, 0, h * 0.67]} s={1.3} /></group>))}
+          {[1, -1].flatMap((x) => [1, -1].map((y) => <group key={`${x}${y}`} position={[x * 0.42, y * 0.42, 0]}><C r={0.035} h={h * 0.72} p={[0, 0, h * 0.3]} rot={FLAT} m={M.plastic} seg={14} /><C r={0.06} h={0.05} p={[0, 0, h * 0.62]} rot={FLAT} m={M.plastic} seg={18} /></group>))}
         </Bake>
+        {CORNERS.map(([x, y], i) => <Fastener key={i} p={[x * 0.42, y * 0.42, h * 0.67]} s={1.3} k={tight?.[i] ?? 1} />)}
         <group position={[0, 0, h * 0.78 + explode * 0.5]}><Fan size={0.98} depth={0.2} spin={spin} count={7} /></group>
       </group>
     );
@@ -55,8 +61,9 @@ export function CoolerModel({ part, spin = 0, explode = 0, film = false, block =
         {filmMesh}
         <Bake id="pumpbase">
           <X g={plate('coldplate', outline(0.56, 0.56, 0.04), [], 0.05, 0.006)} m={M.copper} p={[0, 0, 0.025]} />
-          {[1, -1].flatMap((x) => [1, -1].map((y) => <group key={`${x}${y}`}><B s={[0.3, 0.07, 0.025]} p={[x * 0.32, y * 0.32, 0.062]} rot={[0, 0, x * y * 0.78]} m={M.zinc} /><C r={0.045} h={0.07} p={[x * 0.42, y * 0.42, 0.1]} rot={FLAT} m={M.gunmetal} seg={18} /><Screw p={[x * 0.42, y * 0.42, 0.14]} s={1.2} /></group>))}
+          {[1, -1].flatMap((x) => [1, -1].map((y) => <group key={`${x}${y}`}><B s={[0.3, 0.07, 0.025]} p={[x * 0.32, y * 0.32, 0.062]} rot={[0, 0, x * y * 0.78]} m={M.zinc} /><C r={0.045} h={0.07} p={[x * 0.42, y * 0.42, 0.1]} rot={FLAT} m={M.gunmetal} seg={18} /></group>))}
         </Bake>
+        {CORNERS.map(([x, y], i) => <Fastener key={i} p={[x * 0.42, y * 0.42, 0.14]} s={1.2} k={tight?.[i] ?? 1} />)}
         <group position={[0, 0, explode * 0.3]}>
           <Bake id="pumphead">
             <C r={0.33} r2={0.345} h={0.3} p={[0, 0, 0.2]} rot={FLAT} m={M.plastic} seg={56} />
@@ -89,8 +96,9 @@ export function CoolerModel({ part, spin = 0, explode = 0, film = false, block =
         {stacks.flatMap((sx) => rows.flatMap((y) => [-1, 1].map((s) => <X key={`${sx}${y}${s}`} g={pipe(sx + s * 0.075, y * wy, top)} m={M.nickel} />)))}
         {stacks.map((x) => <Stack key={x} x={x} w={w} wy={wy} from={from} top={top} pipes={rows} />)}
         <B s={[0.1, 1.02, 0.03]} p={[0, 0, 0.17]} r={0.008} m={M.zinc} />
-        {[-0.45, 0.45].map((y) => <group key={y}><C r={0.05} h={0.08} p={[0, y, 0.19]} rot={FLAT} m={M.gunmetal} seg={18} /><Screw p={[0, y, 0.235]} s={1.3} /></group>)}
+        {[-0.45, 0.45].map((y) => <group key={y}><C r={0.05} h={0.08} p={[0, y, 0.19]} rot={FLAT} m={M.gunmetal} seg={18} /></group>)}
       </Bake>
+      {[0.45, -0.45].map((y, i) => <Fastener key={i} p={[0, y, 0.235]} s={1.3} k={tight?.[i] ?? 1} />)}
       {twin ? [fan(0.76, 0, 0.7), fan(0, 1)] : fan(0.375, 0, 0.7)}
     </group>
   );

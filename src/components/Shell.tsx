@@ -13,6 +13,7 @@ export const NAV: { id: string; name: L; items: Item[] }[] = [
     { href: '/demo', name: t('Interactive demo', 'Demo interaktif'), about: t('Assemble a computer in about four minutes', 'Pasang komputer dalam kira-kira empat minit') },
     { href: '/build', name: t('Guided build', 'Binaan berpandu'), about: t('17 stages, from safety to first boot', '17 peringkat, dari keselamatan ke but pertama') },
     { href: '/workshop', name: t('Free build workshop', 'Bengkel binaan bebas'), about: t('Any parts, any order, real consequences', 'Mana-mana bahagian, mana-mana urutan, akibat sebenar') },
+    { href: '/os-install', name: t('System installation', 'Pemasangan sistem'), about: t('From an installer stick to a working desktop', 'Dari pemacu USB pemasang ke desktop yang berfungsi') },
     { href: '/compatibility', name: t('Compatibility lab', 'Makmal keserasian'), about: t('Check whether parts work together', 'Semak sama ada bahagian serasi') },
   ] },
   { id: 'diagnose', name: t('Diagnose', 'Diagnosis'), items: [

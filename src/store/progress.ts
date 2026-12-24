@@ -8,6 +8,7 @@ interface ProgressStore extends UserProgress {
   /** Achievements to announce, oldest first. */
   toasts: { id: string; title: L }[];
   update: (fn: (p: UserProgress) => Partial<UserProgress>) => void;
+  mark: (id: string) => void;
   completeLesson: (id: string) => void;
   completeStage: (id: string) => void;
   completeMission: (id: string, score: number, hints: number) => void;
@@ -37,6 +38,7 @@ export const useProgress = create<ProgressStore>()(
         ...emptyProgress(),
         toasts: [],
         update,
+        mark: (id) => { if (!get().marks.includes(id)) update((p) => ({ marks: [...p.marks, id] })); },
         completeLesson: (id) => update((p) => (p.lessons.includes(id) ? {} : { lessons: [...p.lessons, id], xp: p.xp + 40 })),
         completeStage: (id) => update((p) => (p.stages.includes(id) ? {} : { stages: [...p.stages, id], xp: p.xp + 50 })),
         completeMission: (id, score, hints) => update((p) => {

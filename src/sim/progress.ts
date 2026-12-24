@@ -13,6 +13,7 @@ export function parseProgress(text: string): UserProgress | null {
   const p = raw.progress; const out = emptyProgress();
   for (const k of ['xp', 'boots', 'repairs', 'safetyViolations', 'mistakes', 'correctActions'] as const) { if (!isNum(p[k])) return null; out[k] = p[k]; }
   for (const k of ['lessons', 'stages', 'achievements'] as const) { const v = p[k]; if (!isIds(v)) return null; out[k] = [...new Set(v)]; }
+  if (p.marks !== undefined) { if (!isIds(p.marks)) return null; out.marks = [...new Set(p.marks)]; }
   if (!isObj(p.challenges) || !Object.values(p.challenges).every((n) => isNum(n) && n <= 100)) return null;
   out.challenges = { ...(p.challenges as Record<string, number>) };
   if (!isObj(p.missions)) return null;

@@ -177,7 +177,7 @@ export type CableId =
   | 'sataPower1' | 'sataPower2' | 'sataData1' | 'sataData2'
   | 'cpuFan' | 'pump' | FanSlot
   | 'fpPower' | 'fpReset' | 'fpPowerLed' | 'fpHddLed' | 'usb3' | 'usbC' | 'hdAudio'
-  | 'ac' | 'monitorPower' | 'display' | 'keyboard' | 'mouse' | 'network';
+  | 'hubPower' | 'ac' | 'monitorPower' | 'display' | 'keyboard' | 'mouse' | 'network';
 
 export type CableState = 'off' | 'partial' | 'on' | 'wrong';
 
@@ -191,9 +191,19 @@ export interface InstalledComponent {
   secured: boolean;
 }
 
+/** Where the firmware can look for something to start. */
+export type BootDevice = StorageSlot | 'usb';
+export type Paste = 'none' | 'little' | 'good' | 'excess' | 'uneven';
+/** A dab of thermal paste. Position runs from -1 to 1 across the CPU lid, amount from 0 to 1. */
+export interface Dab { x: number; y: number; amount: number }
+/** Openings in the motherboard tray that a cable can pass through. */
+export type Channel = 'top' | 'side' | 'low';
+
 export interface BiosSettings {
   memoryProfile: 'auto' | 'rated' | 'overclock';
-  bootOrder: StorageSlot[];
+  bootOrder: BootDevice[];
+  /** Try the next device when the first one cannot start. */
+  bootFallback: boolean;
   fanCurve: 'silent' | 'balanced' | 'performance';
   sataEnabled: boolean;
   clockOffsetMin: number;
@@ -207,9 +217,18 @@ export interface BuildConfiguration {
   /** Cables the user has routed behind the tray. */
   routed: CableId[];
   cableTies: boolean;
+  /** Tie points in use behind the tray, 0 to 3. */
+  anchors: number[];
+  /** Tray opening for each routed cable. Left out when the cable takes its natural one. */
+  channels: Partial<Record<CableId, Channel>>;
   boardInCase: boolean;
   socketOpen: boolean;
-  paste: 'none' | 'little' | 'good' | 'excess';
+  paste: Paste;
+  pasteDab: Dab | null;
+  /** Screws turned so far, in order. Only kept while a part is being fastened by hand. */
+  turns: Partial<Record<SlotId, number[]>>;
+  /** The cooler was tightened on one side first. */
+  unevenPressure: boolean;
   coolerFilm: boolean;
   standoffs: 'none' | 'correct' | 'missing' | 'extra';
   ioShield: boolean;
@@ -223,6 +242,12 @@ export interface BuildConfiguration {
   displayCable: DisplayPortType;
   monitorInput: DisplayPortType;
   fanDirection: Record<FanSlot, 'intake' | 'exhaust'>;
+  /** Speed of each case fan, 0 to 1 of what the fan curve asks for. */
+  fanSpeed: Record<FanSlot, number>;
+  /** Case fans share a powered hub instead of using one header each. */
+  fanHub: boolean;
+  /** What is plugged into a rear USB port, besides the keyboard and mouse. */
+  usb: 'none' | 'installer' | 'data';
   osOn: StorageSlot[];
   firmware: number;
   bios: BiosSettings;
@@ -279,6 +304,7 @@ export type FaultId =
   | 'no-graphics' | 'gpu-unseated' | 'gpu-power' | 'display-port' | 'display-cable' | 'monitor-input' | 'monitor-power'
   | 'no-storage' | 'no-os' | 'sata-data' | 'sata-power' | 'sata-disabled' | 'm2-protocol' | 'm2-unseated' | 'storage-intermittent'
   | 'no-cooler' | 'cooler-loose' | 'cooler-film' | 'no-paste' | 'paste-amount' | 'cpu-fan' | 'pump' | 'airflow' | 'dust'
+  | 'paste-uneven' | 'cooler-uneven' | 'board-loose' | 'fan-hub' | 'boot-order'
   | 'psu-weak' | 'psu-loose' | 'psu-vent' | 'cmos' | 'led-reversed' | 'front-usb' | 'front-audio' | 'no-keyboard' | 'gpu-unsecured';
 
 export type FaultSeverity = 'blocking' | 'degraded' | 'minor' | 'safety';
@@ -312,7 +338,7 @@ export type BootState =
   | 'OPERATIONAL' | 'THERMAL_PROTECTION' | 'DIAGNOSTIC_FAILURE';
 
 export type Outcome =
-  | 'blocked' | 'no-power' | 'no-start' | 'post-fail' | 'no-display' | 'no-boot-device' | 'os' | 'thermal-shutdown';
+  | 'blocked' | 'no-power' | 'no-start' | 'post-fail' | 'no-display' | 'no-boot-device' | 'installer' | 'os' | 'thermal-shutdown';
 
 export type DebugLed = 'CPU' | 'DRAM' | 'VGA' | 'BOOT';
 
@@ -349,6 +375,8 @@ export interface BootReport {
   beep: string | null;
   fans: 'off' | 'twitch' | 'spin';
   standby: boolean;
+  /** The device that started, when one did. */
+  bootedFrom?: BootDevice;
   biosAccessible: boolean;
   /** Whether a picture reaches the monitor. */
   picture: boolean;
@@ -415,6 +443,8 @@ export interface UserProgress {
   challenges: Record<string, number>;
   stages: string[];
   achievements: string[];
+  /** One-off things done, such as opening the BIOS or finishing a lab. */
+  marks: string[];
   demo: { score: number } | null;
   boots: number;
   repairs: number;

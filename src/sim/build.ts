@@ -7,17 +7,18 @@ export const FAN_SLOTS = ['fanFront1', 'fanFront2', 'fanRear', 'fanTop'] as cons
 export const STORAGE_SLOTS: StorageSlot[] = ['m2_1', 'm2_2', 'bay1', 'bay2'];
 
 export const defaultBios = (): BuildConfiguration['bios'] => ({
-  memoryProfile: 'auto', bootOrder: [...STORAGE_SLOTS], fanCurve: 'balanced', sataEnabled: true, clockOffsetMin: 0,
+  memoryProfile: 'auto', bootOrder: [...STORAGE_SLOTS, 'usb'], bootFallback: true, fanCurve: 'balanced', sataEnabled: true, clockOffsetMin: 0,
 });
 
 export function emptyBuild(): BuildConfiguration {
   return {
-    slots: {}, cables: {}, routed: [], cableTies: false,
-    boardInCase: false, socketOpen: false, paste: 'none', coolerFilm: true,
+    slots: {}, cables: {}, routed: [], cableTies: false, anchors: [], channels: {},
+    boardInCase: false, socketOpen: false, paste: 'none', pasteDab: null, turns: {}, unevenPressure: false, coolerFilm: true,
     standoffs: 'none', ioShield: false, slotCoversOpen: false, m2Heatsink: false, sidePanel: false,
     psuSwitch: false, psuFanBlocked: false, foreignCables: false,
     displayTo: 'gpu', displayCable: 'DP', monitorInput: 'DP',
     fanDirection: { fanFront1: 'intake', fanFront2: 'intake', fanRear: 'exhaust', fanTop: 'exhaust' },
+    fanSpeed: { fanFront1: 1, fanFront2: 1, fanRear: 1, fanTop: 1 }, fanHub: false, usb: 'none',
     osOn: [], firmware: 0, bios: defaultBios(), cmosBattery: true, hidden: [],
   };
 }
@@ -66,7 +67,7 @@ export function readyBuild(opts: Partial<ReadyOptions> = {}): BuildConfiguration
   b.osOn = (Object.keys(o.storage) as StorageSlot[]).slice(0, 1);
   b.firmware = Math.max(mb.shipsWithFirmware, mb.firmwareFor[o.cpu] ?? 1);
   b.routed = connectors.filter((c) => c.inCase && b.cables[c.id] === 'on').map((c) => c.id);
-  b.cableTies = true;
+  b.cableTies = true; b.anchors = [0, 1, 2, 3];
   return b;
 }
 
@@ -95,5 +96,9 @@ export function installStateOf(b: BuildConfiguration, slot: SlotId): InstallStat
   if (slot === 'motherboard' && !b.boardInCase) return 'installed';
   return s.secured ? 'secured' : 'partial';
 }
+
+/** A case fan turns when it is fitted, connected and, on a hub, when the hub has power. */
+export const fanRuns = (b: BuildConfiguration, slot: (typeof FAN_SLOTS)[number]) =>
+  !!b.slots[slot] && isOn(b, slot) && (!b.fanHub || isOn(b, 'hubPower')) && b.fanSpeed[slot] > 0;
 
 export const isLive = (b: BuildConfiguration) => b.cables.ac === 'on' && b.psuSwitch && !!b.slots.psu;

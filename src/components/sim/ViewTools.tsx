@@ -1,7 +1,6 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { VIEWS } from '@/scene/layout';
-import { PLACES } from '@/scene/places';
+import { PLACES, VIEWS } from '@/scene/views';
 import { useLang, useSettings, type Lighting, type PlaceId } from '@/store/settings';
 import { useWorkshop } from '@/store/workshop';
 

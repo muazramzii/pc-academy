@@ -10,6 +10,7 @@ import { Mark } from '../ui';
 import { specLine } from './Inventory';
 import { Choices, FrontPanelHeader } from './Panels';
 import { PowerButton } from './Simulator';
+import { CableBoard, InspectTool, PasteTool, ScrewPad } from './Tools';
 
 export function useRunState(): RunState {
   const s = useWorkshop();
@@ -43,6 +44,10 @@ function Controls({ task, onAnswer }: { task: Task; onAnswer: (id: string) => vo
   const s = useWorkshop(); const { x, l } = useLang(); const b = s.build;
   if (task.ask) return <Ask key={task.id} task={task} onRight={() => onAnswer(task.id)} />;
   if (task.power) return s.running ? <PowerButton wide /> : <div className="space-y-2"><PowerButton wide />{b.slots.psu && !b.psuSwitch && <button type="button" className="btn w-full" onClick={() => s.act({ type: 'psuSwitch', on: true })}>{x('Switch the power supply on', 'Hidupkan suis bekalan kuasa')}</button>}</div>;
+  if (task.tool === 'inspect') return <InspectTool onDone={() => onAnswer(task.id)} />;
+  if (task.tool === 'cables') return <><CableBoard />{task.button && <button type="button" className="btn w-full" data-act="do" onClick={() => { for (const a of task.solve ?? []) if (isNeeded(useWorkshop.getState().build, a) && !s.act(a).ok) break; }}>{l(task.button)}</button>}</>;
+  if (task.tool === 'paste') return <PasteTool />;
+  if (task.tool === 'screws' && task.at?.slot) return <><ScrewPad slot={task.at.slot} /><Choices list={slotChoices(b, task.at.slot).filter((c) => c.action.type === 'secure' || (c.action.type === 'unsecure' && b.unevenPressure)).map((c) => ({ ...c, primary: false, label: c.action.type === 'secure' ? { en: 'Fasten them all for me', ms: 'Ketatkan semuanya untuk saya' } : c.label }))} /></>;
   if (task.button) return <button type="button" className="btn btn-primary w-full" data-act="do" onClick={() => { for (const a of task.solve ?? []) if (isNeeded(useWorkshop.getState().build, a) && !s.act(a).ok) break; }}>{l(task.button)}</button>;
   if (task.part && !(task.at?.slot && b.slots[task.at.slot])) {
     const held = s.held?.id === task.part; const p = getPart(task.part);
@@ -77,7 +82,7 @@ export function TaskList({ tasks, answered, onAnswer, assist = true }: { tasks: 
             <div className="mt-2.5 space-y-3">
               {t.help && <p className="text-sm text-muted">{l(t.help)}</p>}
               <Controls task={t} onAnswer={onAnswer} />
-              {assist && !t.ask && !t.power && !!t.solve?.length && !t.button && <button type="button" className="link text-sm" data-act="assist" onClick={() => { s.drop(); for (const a of t.solve!) if (isNeeded(useWorkshop.getState().build, a)) s.act(a); }}>{x('Do this step for me', 'Buat langkah ini untuk saya')}</button>}
+              {assist && !t.ask && !t.power && !!t.solve?.length && !t.button && t.tool !== 'screws' && <button type="button" className="link text-sm" data-act="assist" onClick={() => { s.drop(); for (const a of t.solve!) if (isNeeded(useWorkshop.getState().build, a)) s.act(a); }}>{x('Do this step for me', 'Buat langkah ini untuk saya')}</button>}
             </div>
           )}
         </li>

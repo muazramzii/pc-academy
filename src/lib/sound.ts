@@ -5,7 +5,7 @@ import { useSettings } from '@/store/settings';
  * Every sound is synthesised with Web Audio, so there are no audio files to license or download.
  * Each important sound also has a caption and a visual state. Nothing depends on hearing it.
  */
-type Name = 'click' | 'screw' | 'snap' | 'panel' | 'fan' | 'beep-long' | 'beep-short' | 'error' | 'success' | 'button';
+type Name = 'click' | 'turn' | 'screw' | 'snap' | 'panel' | 'fan' | 'beep-long' | 'beep-short' | 'error' | 'success' | 'button';
 
 let ctx: AudioContext | null = null;
 let fanNode: { gain: GainNode; stop: () => void } | null = null;
@@ -58,6 +58,7 @@ export function play(name: Name) {
     case 'click': burst(2600, 0.04, 0.7); break;
     case 'snap': burst(1700, 0.05, 0.9); burst(3200, 0.03, 0.6, 0.05); break;
     case 'screw': for (let i = 0; i < 5; i++) burst(4200, 0.03, 0.25, i * 0.07, 6); break;
+    case 'turn': for (let i = 0; i < 3; i++) burst(3900, 0.03, 0.25, i * 0.06, 6); break;
     case 'panel': burst(420, 0.28, 0.6, 0, 0.7); break;
     case 'button': burst(900, 0.05, 0.8); break;
     case 'beep-long': tone(880, 0.6, 0.25, 0, 'square'); break;

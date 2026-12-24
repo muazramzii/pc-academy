@@ -5,14 +5,16 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { findPart, getPart } from '@/data/hardware';
 import { candidateSlots } from '@/sim/assembly';
-import { FAN_SLOTS, isOn, part } from '@/sim/build';
+import { FAN_SLOTS, fanRuns, isOn, part } from '@/sim/build';
 import { getAttachment, getConnector } from '@/sim/connectors';
+import { DAB } from '@/sim/paste';
+import { screwPlan } from '@/sim/screws';
 import type { BuildConfiguration, Category, FanSlot, SlotId } from '@/sim/types';
 import { currentEvent, useWorkshop, type Place, type Selection } from '@/store/workshop';
 import { prefersReducedMotion, useLang, useSettings } from '@/store/settings';
 import { Cables, ConnectorTargets } from './Cables';
-import { M, geo, shellMaterials } from './gfx';
-import { boardLayout, boardMatrix, cableTarget, caseLayout, posOf, slotPose, type Pose, type V3 } from './layout';
+import { M, box as boxGeo, geo, shellMaterials } from './gfx';
+import { boardLayout, boardMatrix, cableTarget, caseLayout, hubPose, posOf, slotPose, type Pose, type V3 } from './layout';
 import { BoardModel, CaseModel, PartModel, Radiator, type ScreenKind } from './models';
 import { wake } from './pulse';
 
@@ -213,7 +215,8 @@ export function screenOf(s: ReturnType<typeof useWorkshop.getState>, l: (v: { en
   const mb = part(b, 'motherboard', 'motherboard');
   if (s.biosOpen) return { screen: 'bios', lines: [mb!.profile.biosName, '', x('Firmware setup is open.', 'Tetapan perisian tegar dibuka.'), x('Use the monitor panel to change settings.', 'Gunakan panel monitor untuk mengubah tetapan.')] };
   if (['STANDBY', 'POWER_BUTTON', 'POWER_VALIDATION', 'CPU_INIT', 'MEMORY_INIT'].includes(state)) return { screen: 'off', lines: [] };
-  if (state === 'OS_LOADING') return { screen: 'loading', lines: [] };
+  if (s.osOpen) return { screen: 'bios', lines: [x('System setup', 'Persediaan sistem'), '', x('The setup program is open.', 'Program persediaan dibuka.'), x('Use the monitor panel to continue.', 'Gunakan panel monitor untuk meneruskan.')] };
+  if (state === 'OS_LOADING') return r.outcome === 'installer' ? { screen: 'bios', lines: [x('System setup', 'Persediaan sistem'), '', x('Started from the USB stick.', 'Bermula dari pemacu USB.')] } : { screen: 'loading', lines: [] };
   if (state === 'OPERATIONAL') return { screen: 'desktop', lines: [] };
   const cpu = findPart(r.detected.cpu ?? undefined, 'cpu');
   const lines = [mb!.profile.biosName, `CPU      ${cpu?.name ?? ''}`, `${x('Memory', 'Memori').padEnd(8)} ${r.detected.ramGb} GB ${mb!.memory}-${r.detected.ramMts}`, `${x('Graphics', 'Grafik').padEnd(8)} ${r.detected.gpu === 'igpu' ? x('Integrated', 'Bersepadu') : r.detected.gpu ? getPart(r.detected.gpu).name : ''}`];
@@ -286,17 +289,19 @@ export function WorkshopScene({ hint, heat, hideDesk, tray }: { hint?: Selection
         <Follow to={bm}>
           {show('motherboard') && (
             <group onClick={(e) => { if (e.delta > 5 || held) return; e.stopPropagation(); pick({ slot: 'motherboard' }); }} onPointerOver={(e) => { e.stopPropagation(); over('motherboard'); }} onPointerOut={() => over(null)}>
-              <BoardModel part={mb} state={{ socketOpen: b.socketOpen, hasCpu: has('cpu'), dimmFilled: filled, dimmLoose: filled.filter((k) => !b.slots[k as SlotId]!.seated), m2Heatsink: b.m2Heatsink && !exploded, battery: b.cmosBattery, standby: !!b.slots.psu && isOn(b, 'ac') && b.psuSwitch && isOn(b, 'atx24') && !b.hidden.includes('psu-dead'), led, code: event?.code, screws: b.boardInCase && b.slots.motherboard?.secured }} />
+              <BoardModel part={mb} state={{ socketOpen: b.socketOpen, hasCpu: has('cpu'), dimmFilled: filled, dimmLoose: filled.filter((k) => !b.slots[k as SlotId]!.seated), m2Heatsink: b.m2Heatsink && !exploded, battery: b.cmosBattery, standby: !!b.slots.psu && isOn(b, 'ac') && b.psuSwitch && isOn(b, 'atx24') && !b.hidden.includes('psu-dead'), led, code: event?.code, screws: !b.boardInCase ? false : b.slots.motherboard?.secured ? true : b.turns.motherboard ?? false }} />
             </group>
           )}
-          {boardSlots.map((slot) => wrap(slot, slot === 'cooler' ? m(slot, { spin: spin(isOn(b, 'cpuFan')), film: b.coolerFilm }) : slot === 'pcie1' ? m(slot, { spin: spin(!s.report || s.report.detected.gpu === b.slots.pcie1!.id) * 0.7 }) : m(slot), true))}
-          {has('cpu') && !has('cooler') && b.paste !== 'none' && show('cpu') && <Paste amount={b.paste} at={boardLayout(mb).socket} />}
+          {boardSlots.map((slot) => wrap(slot, slot === 'cooler' ? m(slot, { spin: spin(isOn(b, 'cpuFan')), film: b.coolerFilm, tight: b.slots.cooler!.secured ? undefined : coolerTight(b) }) : slot === 'pcie1' ? m(slot, { spin: spin(!s.report || s.report.detected.gpu === b.slots.pcie1!.id) * 0.7 }) : m(slot), true))}
+          {has('cpu') && !has('cooler') && b.paste !== 'none' && show('cpu') && <Paste b={b} at={boardLayout(mb).socket} />}
+          {b.usb !== 'none' && b.boardInCase && !exploded && <mesh geometry={boxGeo(0.36, 0.12, 0.06, 0.012)} material={b.usb === 'installer' ? M.usb : M.plasticSoft} position={[-boardLayout(mb).w / 2 - 0.24, boardLayout(mb).h / 2 - 1.12, 0.2]} castShadow />}
         </Follow>
       )}
       {radiator && show('cooler') && <Aio b={b} spin={spin(isOn(b, 'cpuFan'))} lift={exploded ? 1.6 : 0} />}
       {has('psu') && wrap('psu', m('psu', { spin: fans === 'spin' ? 9 * reduce : 0, on: b.psuSwitch }))}
       {(['bay1', 'bay2'] as SlotId[]).filter(has).map((q) => wrap(q, m(q)))}
-      {FAN_SLOTS.filter(has).map((q) => wrap(q, m(q, { spin: spin(isOn(b, q)) * 0.8, on: fans === 'spin' && isOn(b, q) })))}
+      {FAN_SLOTS.filter(has).map((q) => wrap(q, m(q, { spin: spin(fanRuns(b, q)) * 0.8 * b.fanSpeed[q], on: fans === 'spin' && fanRuns(b, q) })))}
+      {b.fanHub && !exploded && !(isolate && selected?.slot) && <FanHub b={b} />}
       {has('monitor') && wrap('monitor', m('monitor', { screen, lines, lang }))}
       {has('keyboard') && wrap('keyboard', m('keyboard'))}
       {has('mouse') && wrap('mouse', m('mouse'))}
@@ -337,9 +342,17 @@ function Tray({ ids }: { ids: string[] }) {
 
 const physicalFitBlocked = (b: BuildConfiguration, slot: SlotId) => getAttachment(slot).requires.some((r) => !b.slots[r]);
 
-function Paste({ amount, at }: { amount: BuildConfiguration['paste']; at: [number, number] }) {
-  const r = amount === 'little' ? 0.022 : amount === 'good' ? 0.05 : 0.115;
-  return <mesh geometry={geo('paste', () => new THREE.SphereGeometry(1, 24, 12))} material={M.paste} position={[at[0], at[1], 0.112]} scale={[r, r, r * 0.45]} />;
+/** Turns of each cooler screw as a share of tight. */
+function coolerTight(b: BuildConfiguration) { const p = screwPlan(b, 'cooler'); const t = b.turns.cooler ?? []; return p?.at.map((_, i) => t.filter((n) => n === i).length / p.passes); }
+
+function Paste({ b, at }: { b: BuildConfiguration; at: [number, number] }) {
+  const d = b.pasteDab ?? DAB[b.paste as 'good'] ?? DAB.good; const r = 0.012 + Math.sqrt(d.amount) * 0.075;
+  return <mesh geometry={geo('paste', () => new THREE.SphereGeometry(1, 24, 12))} material={M.paste} position={[at[0] + d.x * 0.14, at[1] - d.y * 0.14, 0.112]} scale={[r, r, r * 0.32]} />;
+}
+
+function FanHub({ b }: { b: BuildConfiguration }) {
+  const p = hubPose(b); if (!p) return null;
+  return <group position={p}><mesh geometry={boxGeo(0.76, 0.24, 0.08, 0.015)} material={M.gunmetal} castShadow />{[0.24, 0.12, 0, -0.12].map((x) => <mesh key={x} geometry={boxGeo(0.08, 0.05, 0.03, 0.004)} material={M.plastic} position={[x, -0.1, -0.05]} />)}<mesh geometry={boxGeo(0.16, 0.04, 0.04, 0.004)} material={M.plastic} position={[-0.28, -0.1, -0.05]} /></group>;
 }
 
 function Aio({ b, spin, lift }: { b: BuildConfiguration; spin: number; lift: number }) {
