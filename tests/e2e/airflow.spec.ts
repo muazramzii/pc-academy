@@ -2,10 +2,11 @@ import { expect, test } from '@playwright/test';
 import { prefs } from './helpers';
 
 test('airflow lab: fans, presets and before and after', async ({ page }) => {
-  test.slow();
+  // Low graphics: this is about the lab, and a machine without a graphics card needs a minute for the first pictures at High.
+  test.slow(); await prefs(page, {});
   await page.goto('/airflow');
   const monitor = page.getByTestId('air-monitor');
-  await expect(monitor).toHaveAttribute('data-on', 'true', { timeout: 40_000 });
+  await expect(monitor).toHaveAttribute('data-on', 'true', { timeout: 90_000 });
   await expect(monitor).toHaveAttribute('data-path', 'through');
   await page.getByTestId('air-keep').click();
   await expect(page.getByTestId('air-verdict')).toContainText('the same');
@@ -23,6 +24,7 @@ test('airflow lab: fans, presets and before and after', async ({ page }) => {
 });
 
 test('airflow lab: fans can be changed with the keyboard', async ({ page }) => {
+  await prefs(page, {});
   await page.goto('/airflow');
   const top = page.locator('[data-fan=fanTop]');
   await top.focus(); await page.keyboard.press('Enter');
@@ -40,7 +42,7 @@ test('a running computer does not repaint the studio light', async ({ page }) =>
     const old = WebGL2RenderingContext.prototype.generateMipmap; WebGL2RenderingContext.prototype.generateMipmap = function (target) { if (target === WebGL2RenderingContext.TEXTURE_CUBE_MAP) w.mips++; old.call(this, target); };
   });
   await page.goto('/airflow');
-  await expect(page.getByTestId('air-monitor')).toHaveAttribute('data-on', 'true', { timeout: 40_000 });
+  await expect(page.getByTestId('air-monitor')).toHaveAttribute('data-on', 'true', { timeout: 90_000 });
   await page.waitForTimeout(2000);
   const count = () => page.evaluate(() => (window as unknown as { mips: number }).mips);
   const before = await count(); await page.waitForTimeout(2500);

@@ -27,3 +27,14 @@ test('without WebGL the workshop falls back to the 2D view', async ({ page }) =>
   await page.goto('/workshop');
   await expect(page.getByTestId('flat-view')).toBeVisible({ timeout: 20_000 });
 });
+
+test('automatic quality starts at Low when the browser reports no graphics card', async ({ page }) => {
+  // The browser answers this question by refusing a context, so the test refuses it too.
+  await page.addInitScript(() => {
+    const old = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, o?: WebGLContextAttributes) { return o?.failIfMajorPerformanceCaveat ? null : old.call(this, kind, o); } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await page.goto('/workshop');
+  await expect(page.locator('canvas[data-ready=true]')).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('[data-quality]')).toHaveAttribute('data-quality', 'low');
+});
