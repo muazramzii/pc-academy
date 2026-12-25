@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 2.0.3 (2026-12-25)
+
+### Fixed
+
+- Restoring progress from a file that the browser cannot read, because it was moved, deleted or locked, now shows a message. Before, nothing happened
+
 ## 2.0.2 (2026-12-25)
 
 ### Fixed

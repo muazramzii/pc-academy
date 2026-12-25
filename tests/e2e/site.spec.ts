@@ -75,6 +75,10 @@ test('progress can be saved to a file, erased and restored', async ({ page }) =>
   const before = await page.getByTestId('xp').innerText();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save to a file' }).click()]);
   const path = await file.path();
+  // A file that is gone by the time it is read, as on a drive that was unplugged, gets an answer and changes nothing.
+  await page.evaluate(() => { const own = Blob.prototype.text; Blob.prototype.text = () => { Blob.prototype.text = own; return Promise.reject(new DOMException('gone', 'NotFoundError')); }; });
+  await page.getByLabel('Progress file').setInputFiles({ name: 'gone.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await expect(page.getByText('This file could not be read')).toBeVisible(); await expect(page.getByTestId('xp')).toHaveText(before);
   await page.getByRole('button', { name: 'Erase my progress' }).click(); await page.getByTestId('erase').click();
   await expect(page.getByTestId('xp')).toHaveText(/^0 XP/);
   await page.getByLabel('Progress file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
