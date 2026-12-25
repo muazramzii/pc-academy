@@ -58,7 +58,13 @@ export function ProgressPage() {
   ];
   const records = [...(p.demo ? [{ href: '/demo', name: x('Interactive demo', 'Demo interaktif'), score: p.demo.score }] : []), ...missions.filter((m) => p.missions[m.id]).map((m) => ({ href: `/troubleshoot/${m.id}`, name: l(m.title), score: p.missions[m.id].best })), ...career.filter((m) => p.career[m.id]).map((m) => ({ href: `/career/${m.id}`, name: l(m.title), score: p.career[m.id].best })), ...all.filter((c) => p.challenges[c.id] !== undefined).map((c) => ({ href: `/challenges/${c.id}`, name: l((getList(c.id) ?? c).title), score: p.challenges[c.id] }))];
   const save = () => { const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'pc-academy', version: PROGRESS_VERSION, progress: snapshotProgress() }, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'pc-academy-progress.json'; a.click(); URL.revokeObjectURL(url); setNote({ ok: true, text: x('File created. Open it on another device to continue there.', 'Fail dicipta. Buka pada peranti lain untuk menyambung di sana.') }); };
-  const load = async (f?: File) => { if (!f) return; const next = parseProgress(await f.text()); if (next) p.replace(next); setNote(next ? { ok: true, text: x('Progress restored from the file.', 'Kemajuan dipulihkan daripada fail.') } : { ok: false, text: x('This is not a PC Academy progress file. Nothing was changed.', 'Ini bukan fail kemajuan PC Academy. Tiada apa yang diubah.') }); };
+  const load = async (f?: File) => {
+    if (!f) return;
+    // The file can be gone or locked by the time it is read, for example on a drive that was unplugged.
+    const text = await f.text().catch(() => null);
+    if (text === null) { setNote({ ok: false, text: x('This file could not be read. It may have been moved or deleted. Nothing was changed.', 'Fail ini tidak dapat dibaca. Ia mungkin telah dialihkan atau dipadam. Tiada apa yang diubah.') }); return; }
+    const next = parseProgress(text); if (next) p.replace(next); setNote(next ? { ok: true, text: x('Progress restored from the file.', 'Kemajuan dipulihkan daripada fail.') } : { ok: false, text: x('This is not a PC Academy progress file. Nothing was changed.', 'Ini bukan fail kemajuan PC Academy. Tiada apa yang diubah.') });
+  };
   return (
     <>
       <PageHead title={x('Learning progress', 'Kemajuan pembelajaran')}><p>{x('Saved in this browser only. No account is needed.', 'Disimpan dalam pelayar ini sahaja. Akaun tidak diperlukan.')}</p></PageHead>
