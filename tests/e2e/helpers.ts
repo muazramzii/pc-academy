@@ -6,8 +6,17 @@ import { expect, test as base, type Page } from '@playwright/test';
  */
 const expected = (text: string) => !!process.env.PW_BASE_URL?.startsWith('https://') && text.startsWith("Loading the script 'https://static.cloudflareinsights.com/") && text.includes('has been blocked');
 
-/** Every test fails when the page throws or logs an error. */
+/**
+ * Every test fails when the page throws or logs an error. Opening a page also waits until the scripts have taken it over, which
+ * marks the document with its contrast. A key pressed before that reaches a button that cannot answer yet.
+ */
 export const test = base.extend<{ problems: string[] }>({
+  page: async ({ page }, run) => {
+    const goto = page.goto.bind(page); const reload = page.reload.bind(page); const ready = () => page.locator('html[data-contrast]').waitFor({ state: 'attached', timeout: 30_000 });
+    page.goto = async (url, o) => { const r = await goto(url, o); if (o?.waitUntil !== 'commit') await ready(); return r; };
+    page.reload = async (o) => { const r = await reload(o); await ready(); return r; };
+    await run(page);
+  },
   problems: [async ({ page }, use) => {
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(e.message));
