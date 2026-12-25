@@ -57,7 +57,7 @@ The models have more detail, so a page loads about 100 KB more, and the performa
 | Suite | Result |
 | --- | --- |
 | Unit and integration | 330 passed |
-| Browser, Google Chrome, all files | 105 passed |
+| Browser, Google Chrome, all files | 107 passed |
 | Browser, Microsoft Edge, all files, version 2.0.0 | 102 passed |
 | `npm audit` | 0 known vulnerabilities |
 

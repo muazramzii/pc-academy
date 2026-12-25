@@ -2,6 +2,14 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 2.0.2 (2026-12-25)
+
+### Fixed
+
+- The "CPU socket" camera view showed only the top of the cooler. A fitted cooler and its hoses are now left out of that view, and a label says so
+- See-through in the explorer: the radiator, hoses and memory boards were too dark to make out. Clear layers are now lighter than the dark background, and the pieces inside them get a lighter colour while they are shown
+- Names of small partitions in the system installation were cut off. They now stand below the bar in full
+
 ## 2.0.1 (2026-12-25)
 
 ### Fixed

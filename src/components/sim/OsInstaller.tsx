@@ -15,11 +15,17 @@ const STEPS: { id: Phase; name: L }[] = [
 ];
 const HUE: Record<Use, string> = { efi: '#5fa8f5', system: '#59c4a0', swap: '#c3a4f0', data: '#e8b64c', recovery: '#9aa7ba' };
 
-/** Bar of one drive, to scale except that tiny partitions stay visible. */
+/** Bar of one drive, to scale except that tiny partitions stay visible. The names stand below it, where the narrowest partition has room for its own. */
 function DiskBar({ gb, parts }: { gb: number; parts: Partition[] }) {
   const { l, x } = useLang(); const rest = Math.max(0, gb - parts.reduce((n, p) => n + p.gb, 0));
-  const cell = (key: string | number, size: number, color: string, name: string, info: string) => <div key={key} style={{ flexGrow: size, flexBasis: 0, minWidth: '3.4rem' }} className="min-w-0 overflow-hidden"><div className="h-3 rounded-sm" style={{ background: color }} /><p className="mt-1 truncate text-xs font-semibold">{name}</p><p className="truncate text-xs text-muted">{info}</p></div>;
-  return <div className="flex gap-0.5">{parts.map((p) => cell(p.id, p.gb, HUE[p.use], p.label ?? l(USE_NAME[p.use]), `${p.gb} GB ${p.fs ? FS_NAME[p.fs] : ''}`))}{rest > 0.05 && cell('free', rest, 'var(--raised)', x('Free', 'Kosong'), `${Math.round(rest * 10) / 10} GB`)}</div>;
+  const cells = parts.map((p) => ({ key: String(p.id), size: p.gb, color: HUE[p.use], name: p.label ?? l(USE_NAME[p.use]), info: `${p.gb} GB${p.fs ? ` ${FS_NAME[p.fs]}` : ''}` }));
+  if (rest > 0.05) cells.push({ key: 'free', size: rest, color: 'var(--raised)', name: x('Free', 'Kosong'), info: `${Math.round(rest * 10) / 10} GB` });
+  return (
+    <div data-testid="disk-bar">
+      <div className="flex gap-0.5" aria-hidden="true">{cells.map((c) => <div key={c.key} className="h-3 rounded-sm" style={{ flexGrow: c.size, flexBasis: 0, minWidth: '0.75rem', background: c.color }} />)}</div>
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">{cells.map((c) => <li key={c.key} className="flex items-baseline gap-1.5"><span aria-hidden="true" className="size-2.5 shrink-0 self-center rounded-sm border border-line" style={{ background: c.color }} /><span><b className="font-semibold">{c.name}</b> <span className="text-muted">{c.info}</span></span></li>)}</ul>
+    </div>
+  );
 }
 
 /** The setup program of an invented installer, shown on the simulated monitor. It never touches a real drive. */
