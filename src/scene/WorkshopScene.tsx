@@ -1,6 +1,6 @@
 'use client';
 import { Html } from '@react-three/drei';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { findPart, getPart } from '@/data/hardware';
@@ -205,6 +205,7 @@ export function WorkshopScene({ hint, heat, hideDesk, tray }: { hint?: Selection
   // Temperatures arrive several times a second and move nothing, so they are left out here.
   useEffect(() => { wake(2200); }, [s, hint?.slot, hint?.cable, tray, hover, twitch, lang]);
 
+  const has = (slot: SlotId) => !!b.slots[slot];
   const pick = (sel: Selection) => { if (!held) s.select(sel, false); };
   const show = (slot: SlotId) => !(isolate && selected?.slot) || selected.slot === slot;
   const bm = useMemo(() => boardMatrix(b), [b]);
@@ -212,25 +213,26 @@ export function WorkshopScene({ hint, heat, hideDesk, tray }: { hint?: Selection
   const { screen, lines } = screenOf(s, l, x);
   const led = event?.led && b.slots.motherboard ? event.led : null;
   const filled = Object.keys(b.slots).filter((k) => k.startsWith('dimm'));
+  // A fitted cooler covers the whole socket, so it is left out while the camera looks at the processor.
+  const bare = has('cooler') && !exploded && (s.focus.view === 'socket' || s.focus.sel?.slot === 'cpu');
 
-  const wrap = (slot: SlotId, model: ReactNode, local?: boolean) => {
+  const wrap = (slot: SlotId, model: ReactNode, local?: boolean, out = false) => {
     const it = b.slots[slot]!; if (!show(slot)) return null;
     const pose = slotPose(b, slot); const m = local ? inv.clone().multiply(pose.matrix) : pose.matrix;
     const flip = slot === 'psu' && b.psuFanBlocked; const isFan = slot.startsWith('fan');
     const outward = isFan ? (b.fanDirection[slot as FanSlot] === 'intake' ? 0 : Math.PI) : 0;
     const axis: V3 = slot === 'psu' || slot === 'bay2' ? [0, 0, 1] : slot === 'monitor' || slot === 'keyboard' || slot === 'mouse' ? [0, 1, 0] : [0, 0, 1];
     return (
-      <group key={slot} matrixAutoUpdate={false} matrix={m} onClick={(e) => { if (e.delta > 5 || held) return; e.stopPropagation(); pick({ slot }); }} onPointerOver={(e) => { e.stopPropagation(); over(slot); }} onPointerOut={() => over(null)}>
+      <group key={slot} matrixAutoUpdate={false} matrix={m} {...(out ? {} : { onClick: (e: ThreeEvent<MouseEvent>) => { if (e.delta > 5 || held) return; e.stopPropagation(); pick({ slot }); }, onPointerOver: (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); over(slot); }, onPointerOut: () => over(null) })}>
         <Insert seated={it.seated && (slot.startsWith('m2') ? it.secured : true)} away={exploded ? EXPLODE[slot] ?? 0 : 0} axis={axis}>
           <group rotation={[flip ? Math.PI : 0, outward, 0]}>
-            {slot.startsWith('m2') && !it.secured ? <group rotation={[0, -0.16, 0]}>{model}</group> : model}
+            {slot.startsWith('m2') && !it.secured ? <group rotation={[0, -0.16, 0]}>{model}</group> : <group visible={!out}>{model}</group>}
           </group>
         </Insert>
       </group>
     );
   };
   const m = (slot: SlotId, extra: Partial<Parameters<typeof PartModel>[0]> = {}) => <PartModel id={b.slots[slot]!.id} {...extra} />;
-  const has = (slot: SlotId) => !!b.slots[slot];
   const boardSlots = (['cpu', 'cooler', 'dimm1', 'dimm2', 'dimm3', 'dimm4', 'm2_1', 'm2_2', 'pcie1'] as SlotId[]).filter(has);
   const selState = selected?.slot && b.slots[selected.slot];
   const radiator = cooler?.type === 'aio' && has('cooler') && box && b.boardInCase;
@@ -250,12 +252,12 @@ export function WorkshopScene({ hint, heat, hideDesk, tray }: { hint?: Selection
               <BoardModel part={mb} state={{ socketOpen: b.socketOpen, hasCpu: has('cpu'), dimmFilled: filled, dimmLoose: filled.filter((k) => !b.slots[k as SlotId]!.seated), m2Heatsink: b.m2Heatsink && !exploded, battery: b.cmosBattery, standby: !!b.slots.psu && isOn(b, 'ac') && b.psuSwitch && isOn(b, 'atx24') && !b.hidden.includes('psu-dead'), led, code: event?.code, screws: !b.boardInCase ? false : b.slots.motherboard?.secured ? true : b.turns.motherboard ?? false }} />
             </group>
           )}
-          {boardSlots.map((slot) => wrap(slot, slot === 'cooler' ? m(slot, { spin: spin(isOn(b, 'cpuFan')), film: b.coolerFilm, tight: b.slots.cooler!.secured ? undefined : coolerTight(b) }) : slot === 'pcie1' ? m(slot, { spin: spin(!s.report || s.report.detected.gpu === b.slots.pcie1!.id) * 0.7 }) : m(slot), true))}
+          {boardSlots.map((slot) => wrap(slot, slot === 'cooler' ? m(slot, { spin: spin(isOn(b, 'cpuFan')), film: b.coolerFilm, tight: b.slots.cooler!.secured ? undefined : coolerTight(b) }) : slot === 'pcie1' ? m(slot, { spin: spin(!s.report || s.report.detected.gpu === b.slots.pcie1!.id) * 0.7 }) : m(slot), true, slot === 'cooler' && bare))}
           {has('cpu') && !has('cooler') && b.paste !== 'none' && show('cpu') && <Paste b={b} at={boardLayout(mb).socket} />}
           {b.usb !== 'none' && b.boardInCase && !exploded && <mesh geometry={boxGeo(0.36, 0.12, 0.06, 0.012)} material={b.usb === 'installer' ? M.usb : M.plasticSoft} position={[-boardLayout(mb).w / 2 - 0.24, boardLayout(mb).h / 2 - 1.12, 0.2]} castShadow />}
         </Follow>
       )}
-      {radiator && show('cooler') && <Aio b={b} spin={spin(isOn(b, 'cpuFan'))} lift={exploded ? 1.6 : 0} />}
+      {radiator && show('cooler') && <Aio b={b} spin={spin(isOn(b, 'cpuFan'))} lift={exploded ? 1.6 : 0} out={bare} />}
       {has('psu') && wrap('psu', m('psu', { spin: fans === 'spin' ? 9 * reduce : 0, on: b.psuSwitch }))}
       {(['bay1', 'bay2'] as SlotId[]).filter(has).map((q) => wrap(q, m(q)))}
       {FAN_SLOTS.filter(has).map((q) => wrap(q, m(q, { spin: spin(fanRuns(b, q)) * 0.8 * b.fanSpeed[q], on: fans === 'spin' && fanRuns(b, q) })))}
@@ -270,6 +272,7 @@ export function WorkshopScene({ hint, heat, hideDesk, tray }: { hint?: Selection
       {!held && selected?.slot && !selState && !physicalFitBlocked(b, selected.slot) && <Ghost pose={slotPose(b, selected.slot)} slot={selected.slot} tone="selected" />}
       {hover && !held && b.slots[hover] && hover !== selected?.slot && !exploded && <Ghost pose={slotPose(b, hover)} slot={hover} tone="hover" fill={false} label={getPart(b.slots[hover]!.id).name} />}
       {exploded && Object.entries(b.slots).filter(([slot], _, all) => EXPLODE[slot as SlotId] && (!slot.startsWith('dimm') || slot === all.findLast(([q]) => q.startsWith('dimm'))![0])).map(([slot, it]) => { const p = slotPose(b, slot as SlotId); const at = posOf(p.matrix).addScaledVector(new THREE.Vector3(0, 0, 1).transformDirection(p.matrix), EXPLODE[slot as SlotId]!); return <Tag key={slot} at={[at.x, at.y + (slot.startsWith('dimm') ? 0.95 : slot === 'cooler' ? 0.62 : slot === 'cpu' ? -0.32 : 0.2), at.z + 0.3]}>{getPart(it!.id).name}</Tag>; })}
+      {bare && (() => { const at = posOf(slotPose(b, 'cpu').matrix); return <Tag at={[at.x, at.y - 0.62, at.z + 0.1]}>{x('Cooler hidden, paste not shown', 'Penyejuk disembunyikan, pes tidak ditunjukkan')}</Tag>; })()}
       {selected?.cable && !exploded && <CableMarker build={b} sel={selected} color={COLOR.selected} />}
       {!held && hint?.cable && hint.cable !== selected?.cable && <CableMarker build={b} sel={hint} color={COLOR.partial} />}
       {!held && hint?.slot && hint.slot !== selected?.slot && hint.slot !== 'case' && <Ghost pose={slotPose(b, hint.slot)} slot={hint.slot} tone="partial" fill={false} />}
@@ -313,7 +316,7 @@ function FanHub({ b }: { b: BuildConfiguration }) {
   return <group position={p}><mesh geometry={boxGeo(0.76, 0.24, 0.08, 0.015)} material={M.gunmetal} castShadow />{[0.24, 0.12, 0, -0.12].map((x) => <mesh key={x} geometry={boxGeo(0.08, 0.05, 0.03, 0.004)} material={M.plastic} position={[x, -0.1, -0.05]} />)}<mesh geometry={boxGeo(0.16, 0.04, 0.04, 0.004)} material={M.plastic} position={[-0.28, -0.1, -0.05]} /></group>;
 }
 
-function Aio({ b, spin, lift }: { b: BuildConfiguration; spin: number; lift: number }) {
+function Aio({ b, spin, lift, out }: { b: BuildConfiguration; spin: number; lift: number; /** Leaves the hoses out, together with the pump head. */ out: boolean }) {
   const cooler = part(b, 'cooler', 'cooler')!; const c = caseLayout(part(b, 'case', 'case')!);
   const y = c.h - 0.17 + lift; const L = mm(cooler.radiatorMm!);
   const cx = Math.min(-c.l / 2 + 0.24 + L / 2 + 0.2, c.l / 2 - 0.3 - L / 2);
@@ -324,5 +327,5 @@ function Aio({ b, spin, lift }: { b: BuildConfiguration; spin: number; lift: num
     ]), 40, 0.06, 10));
   }, [b, cx, L, y]);
   useEffect(() => () => tubes.forEach((t) => t.dispose()), [tubes]);
-  return <group>{tubes.map((t, i) => <mesh key={i} geometry={t} material={M.rubber} castShadow />)}<group position={[cx, y, 0.14]}><Radiator part={cooler} spin={spin} /></group></group>;
+  return <group><group visible={!out}>{tubes.map((t, i) => <mesh key={i} geometry={t} material={M.rubber} castShadow />)}</group><group position={[cx, y, 0.14]}><Radiator part={cooler} spin={spin} /></group></group>;
 }

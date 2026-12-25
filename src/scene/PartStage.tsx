@@ -6,7 +6,7 @@ import { getPart } from '@/data/hardware';
 import { hotspots, type Hotspot } from '@/data/explorer';
 import { labDefault, normalise, labBuild } from '@/sim/lab';
 import type { BuildConfiguration, Category, SlotId } from '@/sim/types';
-import { prefersReducedMotion, useLang } from '@/store/settings';
+import { prefersReducedMotion, useLang, useSettings } from '@/store/settings';
 import { boardLayout, boardMatrix, focusView, slotPose, type V3, type View } from './layout';
 import { BoardModel, CaseModel, Fan, PartModel } from './models';
 import { wake } from './pulse';
@@ -37,26 +37,38 @@ const SHELL: Partial<Record<Category, RegExp>> = {
   cooler: /^(plastic|blade|fin$|lm)/, case: /^(?!rubber|brass|nickel|blue|glass)/, motherboard: /^$/,
 };
 
+/** Dark pieces inside a part. They get a lighter colour while the layer above them is clear, or they would sink into the background. */
+const INNER: Partial<Record<Category, Record<string, string>>> = {
+  ram: { rampcb: '#1f7355', chip: '#0d0f13' }, cooler: { finD: '#98a2af', gun: '#aab2bd', sleevehose: '#6b7684' },
+};
+
 function SeeThrough({ id, on, root }: { id: string; on: boolean; root: RefObject<THREE.Group | null> }) {
-  const { invalidate } = useThree();
+  const { invalidate } = useThree(); const dark = useSettings((s) => s.theme) === 'dark';
   useEffect(() => {
-    const outer = SHELL[getPart(id).category] ?? /^plastic/; if (!on || !root.current) return;
-    const found = new Map<THREE.Material, [boolean, number, boolean]>(); let raf = 0;
+    const { category } = getPart(id); const outer = SHELL[category] ?? /^plastic/; if (!on || !root.current) return;
+    const found = new Map<THREE.Material, [boolean, number, boolean, THREE.Color | undefined]>(); let raf = 0;
     // Models join their pieces after the first frame, so look again for a moment.
     let left = 20;
     const look = () => {
       root.current?.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-        if (!m || Array.isArray(m) || found.has(m) || !outer.test(m.name)) return;
-        found.set(m, [m.transparent, m.opacity, m.depthWrite]); m.transparent = true; m.opacity = 0.14; m.depthWrite = false; m.needsUpdate = true;
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (!m || Array.isArray(m) || found.has(m)) return;
+        const inner = INNER[category]?.[m.name]; if (!inner && !outer.test(m.name)) return;
+        found.set(m, [m.transparent, m.opacity, m.depthWrite, m.color?.clone()]);
+        if (inner) { m.color.set(inner); return; }
+        // A clear layer keeps its shape only when it is lighter than a dark background, or darker than a light one.
+        if (dark && m.color && !m.map) m.color.lerp(PALE, 0.7);
+        m.transparent = true; m.opacity = 0.14; m.depthWrite = false; m.needsUpdate = true;
       });
       invalidate(); if (left-- > 0) raf = requestAnimationFrame(look);
     };
     look();
-    return () => { cancelAnimationFrame(raf); found.forEach(([t, o, d], m) => { m.transparent = t; m.opacity = o; m.depthWrite = d; m.needsUpdate = true; }); invalidate(); };
-  }, [id, on, root, invalidate]);
+    return () => { cancelAnimationFrame(raf); found.forEach(([t, o, d, c], m) => { m.transparent = t; m.opacity = o; m.depthWrite = d; if (c) (m as THREE.MeshStandardMaterial).color.copy(c); m.needsUpdate = true; }); invalidate(); };
+  }, [id, on, root, dark, invalidate]);
   return null;
 }
+
+const PALE = new THREE.Color('#dce5f0');
 
 type Tags = RefObject<Map<string, HTMLElement>>;
 function Pin({ spot, explode, tags }: { spot: Hotspot; explode: number; tags: Tags }) {

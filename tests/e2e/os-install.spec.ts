@@ -18,6 +18,9 @@ for (const path of ['Windows', 'Linux'] as const) test(`system installation, ${p
   const setup = page.getByTestId('os-setup'); await expect(setup).toBeVisible({ timeout: 25_000 });
   await setup.locator('[data-os=next]').click(); await setup.locator('[data-os=clean]').click();
   await expect(setup.locator('[data-disk=bay1]')).toContainText('Family photos');
+  // Every partition keeps its whole name, also the one that is 0.1 GB of 500.
+  const names = setup.locator('[data-disk=bay1] [data-testid=disk-bar] li'); await expect(names).toHaveText([/^Boot \(EFI\) 0\.1 GB FAT32$/, /^System 180 GB NTFS$/, /^Family photos 310 GB NTFS$/, /^Free 9\.9 GB$/]);
+  expect(await names.locator('*').evaluateAll((a) => a.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible').length)).toBe(0);
   await setup.locator('[data-disk=m2_1] input').check(); await setup.locator('[data-os=next]').click();
   if (path === 'Linux') {
     await setup.getByText('I will divide it').click(); await setup.locator('[data-os=next]').click(); await expect(page.getByTestId('os-note')).toContainText('EFI');
