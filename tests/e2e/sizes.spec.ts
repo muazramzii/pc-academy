@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { prefs } from './helpers';
+import { expect, prefs, test } from './helpers';
 
 // Bahasa Melayu has the longer words, so it is the harder case.
 const SIZES = [[360, 800], [390, 844], [768, 1024], [1024, 768], [1366, 768], [1920, 1080]];

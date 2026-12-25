@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { prefs } from './helpers';
+import { expect, prefs, test } from './helpers';
 
 test('airflow lab: fans, presets and before and after', async ({ page }) => {
   // Low graphics: this is about the lab, and a machine without a graphics card needs a minute for the first pictures at High.
